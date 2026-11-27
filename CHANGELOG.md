@@ -1,20 +1,20 @@
-# Patchnotes – Destroza Upgrades
+# Patch notes – Destroza Upgrades
 
 ## v2.5.0
-- Umbenannt: aus **Destroza_StatWeights** wird **Destroza_Upgrades**.
-- Erste Version auf GitHub (Installation und Updates über WowUp).
+- Renamed: **Destroza_StatWeights** is now **Destroza_Upgrades**.
+- First version on GitHub (install and update via WowUp).
 
 ## v2.4.1
-- Upgrade-Pfeile auch im neuen **Loot-Roll-Fenster von EllesmereUI**.
+- Upgrade arrows now also show in **EllesmereUI's new loot roll frame**.
 
 ## v2.4.0
-- PvP-Beispielprofile für 11 Specs (silber markiert, nie automatisch aktiv).
+- PvP example profiles for 11 specs (marked silver, never activated automatically).
 
 ## v2.3.3
-- AH Upgrades: Box **Best random suffixes** – welche „of the …“-Varianten für dein Profil am meisten bringen; Klick filtert die Angebote.
+- AH Upgrades: new **Best random suffixes** box – which "of the …" variants are worth the most for your profile; clicking one filters the listings.
 
 ## v2.3.2
-- AH Upgrades zeigt nur noch Items, die im letzten Scan wirklich im Auktionshaus lagen.
+- AH Upgrades now only shows items that were actually on the Auction House in the last scan.
 
 ## v2.3.1
-- Behoben: Einhandwaffen wurden schlechter bewertet als reine Main-Hand-Waffen.
+- Fixed: One-hand weapons were rated lower than pure main-hand weapons.

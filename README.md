@@ -1,17 +1,17 @@
 # Destroza Upgrades
 
-Stat-Gewichte wie Pawn für **WoW Forever**: Item-Scores, Upgrade-Pfeile (Taschen, Bank, Quests, Händler, Loot und Loot-Rolls inkl. EllesmereUI) und günstige Upgrades aus dem Auktionshaus. Fertige Profile für jede Klasse, auch PvP.
+Pawn-style stat weights for **WoW Forever**: item scores, upgrade arrows (bags, bank, quests, vendors, loot and loot rolls incl. EllesmereUI) and cheap upgrades from the Auction House. Ready-made profiles for every class, including PvP.
 
-**Optional:** EllesmereUI, NaowhForever / NaowhForever_QoL (AH-Preise), AtlasLootClassic, Baganator.
+**Optional:** EllesmereUI, NaowhForever / NaowhForever_QoL (AH prices), AtlasLootClassic, Baganator.
 
 ## Installation
 
-**Mit WowUp (empfohlen, Updates kommen automatisch):**
-1. In WowUp **Get Addons** öffnen und oben **Install from URL** wählen.
-2. `https://github.com/d3stroza/Destroza_Upgrades` eintragen und installieren.
-3. Neue Versionen zeigt WowUp dann wie jedes andere Addon zum Updaten an.
+**With WowUp (recommended, updates arrive automatically):**
+1. In WowUp, open **Get Addons** and choose **Install from URL** at the top.
+2. Enter `https://github.com/d3stroza/Destroza_Upgrades` and install.
+3. WowUp then shows new versions for updating like any other addon.
 
-**Von Hand:** Unter **Releases** (rechts auf dieser Seite) die neueste ZIP laden und den Inhalt nach `World of Warcraft/_forever_/Interface/AddOns/` entpacken.
+**Manually:** Download the latest ZIP under **Releases** (on the right side of this page) and extract its contents to `World of Warcraft/_forever_/Interface/AddOns/`.
 
-## Patchnotes
-Alle Änderungen stehen in [CHANGELOG.md](CHANGELOG.md) und bei jedem Release.
+## Patch notes
+All changes are listed in [CHANGELOG.md](CHANGELOG.md) and with every release.
