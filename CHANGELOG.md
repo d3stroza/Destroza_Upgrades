@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.5.1
+- Fixed: Item scores now also show on the comparison tooltips ("Equipped") when you compare an item with what you are wearing.
+
 ## v2.5.0
 - Renamed: **Destroza_StatWeights** is now **Destroza_Upgrades**.
 - First version on GitHub (install and update via WowUp).

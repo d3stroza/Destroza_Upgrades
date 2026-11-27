@@ -4,11 +4,20 @@
 
 local _, ns = ...
 
-local TIPS = {}  -- tooltips we write into (resolved lazily: some load late)
+-- Tooltips the player reads, by name (some are created late). Comparison
+-- tooltips ("Equipped") are ShoppingTooltip1/2 and ItemRefShoppingTooltip1/2.
+local TIP_NAMES = {
+    GameTooltip = true,
+    ItemRefTooltip = true,
+    ShoppingTooltip1 = true,
+    ShoppingTooltip2 = true,
+    ItemRefShoppingTooltip1 = true,
+    ItemRefShoppingTooltip2 = true,
+}
 local function IsOurTooltip(tt)
-    if tt == GameTooltip or tt == ItemRefTooltip then return true end
-    if tt == _G.ShoppingTooltip1 or tt == _G.ShoppingTooltip2 then return true end
-    return TIPS[tt] == true
+    if not (tt and tt.GetName) then return false end
+    local name = tt:GetName()
+    return name ~= nil and TIP_NAMES[name] == true
 end
 
 local function Fmt(v)
@@ -56,11 +65,49 @@ end
 
 function ns.WipeTooltipLines() wipe(lineCache); lineCount = 0 end
 
-local function AddScores(tt)
+-- The item on a tooltip. Comparison tooltips are filled by item GUID, and
+-- GetItem can come back empty there, so fall back to the tooltip data.
+local function LinkFromGUID(guid)
+    if not guid or not (C_Item and C_Item.GetItemLinkByGUID) then return nil end
+    local ok, link = pcall(C_Item.GetItemLinkByGUID, guid)
+    return ok and link or nil
+end
+
+local function TooltipLink(tt)
+    local ok, _, link = pcall(tt.GetItem, tt)
+    if ok and link and link ~= "" then return link end
+    if tt.GetTooltipData then
+        local okData, data = pcall(tt.GetTooltipData, tt)
+        if okData and type(data) == "table" then
+            if data.hyperlink then return data.hyperlink end
+            local fromGuid = LinkFromGUID(data.guid)
+            if fromGuid then return fromGuid end
+        end
+    end
+    local info = tt.processingInfo
+    local args = info and info.getterArgs
+    if info and info.getterName == "GetItemByGUID" and args then
+        return LinkFromGUID(args[1])
+    end
+    return nil
+end
+
+-- True when our first line is already on the tooltip: the comparison
+-- tooltips get a second pass (see Hook), and refreshes must not double up.
+local function HasLines(tt, label)
+    local name = tt:GetName()
+    if not name then return false end
+    for i = 2, tt:NumLines() do
+        local fs = _G[name .. "TextLeft" .. i]
+        if fs and fs:GetText() == label then return true end
+    end
+    return false
+end
+
+local function AddScores(tt, link)
     local s = ns.Settings()
     if not (s and s.tooltipScores) then return end
-    local ok, _, link = pcall(tt.GetItem, tt)
-    if not ok then return end
+    link = link or TooltipLink(tt)
     local itemString = ns.ItemString(link)
     if not itemString then return end
     local lines = lineCache[itemString]
@@ -71,22 +118,45 @@ local function AddScores(tt)
         if lineCount > 500 then wipe(lineCache); lineCount = 0 end
         lineCache[itemString] = lines
     end
-    if #lines == 0 then return end
+    if #lines == 0 or HasLines(tt, lines[1]) then return end
     for i = 1, #lines, 2 do tt:AddDoubleLine(lines[i], lines[i + 1]) end
     tt:Show()
+end
+
+local function SafeAdd(tt, link)
+    local ok, err = pcall(AddScores, tt, link)
+    if not ok then geterrorhandler()(err) end
+end
+
+-- The item a comparison tooltip shows, straight from the comparison manager.
+local function ComparedLink(mgr, isPrimary)
+    local ci = mgr.compareInfo
+    if not ci then return nil end
+    local item = isPrimary and ci.item or (ci.additionalItems and ci.additionalItems[1])
+    if type(item) ~= "table" then return nil end
+    return item.hyperlink or item.link or LinkFromGUID(item.guid)
 end
 
 local function Hook()
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt)
-            if IsOurTooltip(tt) then
-                local ok, err = pcall(AddScores, tt)
-                if not ok then geterrorhandler()(err) end
-            end
+            if IsOurTooltip(tt) then SafeAdd(tt) end
         end)
     else
-        GameTooltip:HookScript("OnTooltipSetItem", AddScores)
-        ItemRefTooltip:HookScript("OnTooltipSetItem", AddScores)
+        GameTooltip:HookScript("OnTooltipSetItem", function(tt) SafeAdd(tt) end)
+        ItemRefTooltip:HookScript("OnTooltipSetItem", function(tt) SafeAdd(tt) end)
+    end
+    -- Comparison ("Equipped") tooltips: the game fills them through the
+    -- comparison manager, where the item post-call can miss them or find no
+    -- item. Add the scores once the manager is done with each one.
+    if TooltipComparisonManager and TooltipComparisonManager.SetItemTooltip then
+        hooksecurefunc(TooltipComparisonManager, "SetItemTooltip", function(mgr, isPrimary)
+            local tips = mgr.tooltip and mgr.tooltip.shoppingTooltips
+            local tip = tips and tips[isPrimary and 1 or 2]
+            if tip then
+                SafeAdd(tip, ComparedLink(mgr, isPrimary) or TooltipLink(tip))
+            end
+        end)
     end
 end
 
