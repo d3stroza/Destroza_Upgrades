@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: |cff0cd29fDestroza|r Upgrades
+## Notes: Pawn-style stat weights for WoW Forever: item scores, upgrade arrows and cheap Auction House upgrades (with Naowh Forever's prices).
+## Notes-deDE: Stat-Gewichte wie Pawn für WoW Forever: Item-Scores, Upgrade-Pfeile und günstige Upgrades aus dem Auktionshaus (mit Naowh-Forever-Preisen).
+## Author: Gerrit
+## Version: 2.5.0
+## IconTexture: Interface\AddOns\Destroza_Upgrades\Media\arrow
+## Category: Equipment
+## Category-deDE: Ausrüstung
+## OptionalDeps: EUI-StatWeights, EllesmereUI, EllesmereUIBags, AtlasLootClassic, NaowhForever, NaowhForever_QoL, NaowhForever_DungeonJournal, NaowhForever_Professions, Baganator
+## SavedVariables: DestrozaStatWeightsDB
+## SavedVariablesPerCharacter: DestrozaStatWeightsCharDB
+
+DestrozaProfiles.lua
+Core.lua
+Scoring.lua
+Enchants.lua
+Arrows.lua
+Tooltip.lua
+Integrations.lua
+Widgets.lua
+Window.lua
+AHUpgrades.lua
+Minimap.lua

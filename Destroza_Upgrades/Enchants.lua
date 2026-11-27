@@ -1,0 +1,358 @@
+-- Destroza_Upgrades Enchants.lua
+-- Upgrade arrows for Enchanting recipes in Naowh Forever's profession window.
+-- An enchant is an upgrade for a profile when it is worth more than the
+-- enchant that sits on that slot right now (no enchant counts as 0).
+--   * which slot: Naowh's own table P.EnchantSlots (item class, inventory
+--     types, subclasses per recipe);
+--   * what the new enchant gives: read from the recipe's spell description;
+--   * what the current one gives: your equipped item scored with its enchant
+--     minus the same item without it.
+-- Nothing here runs until the profession window draws an Enchanting recipe.
+
+local _, ns = ...
+
+local NONE = {}
+local band = bit and bit.band
+
+-- inventory type number of an equip location (bit index in Naowh's masks)
+local INVTYPE = {
+    INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_BODY = 4, INVTYPE_CHEST = 5,
+    INVTYPE_WAIST = 6, INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10,
+    INVTYPE_FINGER = 11, INVTYPE_TRINKET = 12, INVTYPE_WEAPON = 13, INVTYPE_SHIELD = 14,
+    INVTYPE_RANGED = 15, INVTYPE_CLOAK = 16, INVTYPE_2HWEAPON = 17, INVTYPE_TABARD = 19,
+    INVTYPE_ROBE = 20, INVTYPE_WEAPONMAINHAND = 21, INVTYPE_WEAPONOFFHAND = 22, INVTYPE_HOLDABLE = 23,
+    INVTYPE_RANGEDRIGHT = 26,
+}
+-- equipment slots that can carry an armor / weapon enchant
+local ARMOR_SLOTS = { 1, 3, 5, 6, 7, 8, 9, 10, 15, 17 }
+local WEAPON_SLOTS = { 16, 17 }
+local SLOT_NAME = {
+    [1] = "Head", [3] = "Shoulder", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+    [9] = "Wrist", [10] = "Hands", [15] = "Back", [16] = "Main Hand", [17] = "Off Hand",
+}
+
+local function Bit(mask, n)
+    if not mask or mask == 0 then return true end   -- 0: no restriction
+    if not n or n < 0 or not band then return false end
+    return band(mask, 2 ^ n) ~= 0
+end
+
+local function SlotData(spell)
+    local nf = _G.NaowhForever
+    local t = nf and nf.Professions and nf.Professions.EnchantSlots
+    return t and t[spell]
+end
+
+-------------------------------------------------------------------------------
+--  Which recipes get an arrow: your own, and the unlearned ones you can learn
+--  right now ("Learnable now").
+-------------------------------------------------------------------------------
+-- spell number, false (an enchant, but not shown), or nil (not an enchant)
+function ns.EnchantRecipe(entry)
+    if not entry then return nil end
+    local spell = (entry.recipe and entry.recipe.recipeID) or (entry.unlearned and entry.unlearned.spell)
+    if not spell or not SlotData(spell) then return nil end
+    if entry.recipe then return spell end
+    local nf = _G.NaowhForever
+    local rf = nf and nf.RecipeFinder
+    local ok, status = pcall(function() return rf and rf.Status(entry.unlearned) end)
+    if ok and status == "ready" then return spell end
+    return false
+end
+
+-------------------------------------------------------------------------------
+--  What an enchant gives, from its description
+-------------------------------------------------------------------------------
+local PRIMARY = {
+    strength = "Strength", agility = "Agility", stamina = "Stamina", intellect = "Intellect",
+    spirit = "Spirit", armor = "Armor", defense = "Defense", ["attack power"] = "Attack Power",
+}
+local SCHOOLS = { "fire", "frost", "nature", "shadow", "arcane" }
+local function Cap(s) return (s:gsub("^%l", string.upper)) end
+
+-- English description -> item-tooltip style lines the normal parser knows.
+local function DescLines(desc)
+    local d = desc:lower()
+    local out = {}
+    local function Add(line) out[#out + 1] = line end
+    -- chance-on-hit and temporary effects (Crusader, Fiery, ...) have no
+    -- stat value: not rated
+    if d:find("often") or d:find("occasionally") or d:find("for %d+ sec") or d:find("chance on")
+        or d:find("when struck") or d:find("on hit") then return out end
+
+    local n = d:match("all stats by (%d+)") or d:match("(%d+) to all stats")
+    if n then Add("+" .. n .. " All Stats") end
+    n = d:match("all resistances by (%d+)") or d:match("(%d+) to all resistances")
+        or d:match("(%d+) additional points? of resistance to all")
+    if n then Add("+" .. n .. " All Resistances") end
+    for _, sc in ipairs(SCHOOLS) do
+        n = d:match(sc .. " resistance by (%d+)") or d:match("(%d+) " .. sc .. " resistance")
+        if n then Add("+" .. n .. " " .. Cap(sc) .. " Resistance") end
+    end
+    n = d:match("(%d+) additional armor") or d:match("armor value by (%d+)")
+    if n then Add("+" .. n .. " Armor") end
+
+    local mp5 = d:match("(%d+) mana every 5") or d:match("(%d+) mana per 5")
+    local hp5 = d:match("(%d+) health every 5") or d:match("(%d+) health per 5")
+    if mp5 then Add("+" .. mp5 .. " Mana every 5 sec") end
+    if hp5 then Add("+" .. hp5 .. " Health per 5 sec") end
+    if not mp5 then
+        n = d:match("%+(%d+) mana") or d:match("(%d+) additional mana") or d:match("mana by (%d+)")
+        if n then Add("+" .. n .. " Mana") end
+    end
+    if not hp5 then
+        n = d:match("%+(%d+) health") or d:match("(%d+) additional health") or d:match("health by (%d+)")
+        if n then Add("+" .. n .. " Health") end
+    end
+
+    n = d:match("(%d+) additional points? of damage") or d:match("(%d+) additional damage")
+        or d:match("weapon damage by (%d+)")
+    if n then Add("+" .. n .. " Weapon Damage") end
+
+    local healing = d:match("healing[%a ]- by up to (%d+)")
+    local spell = d:match("spell damage[%a ]- by up to (%d+)") or d:match("damage and healing[%a ]- by up to (%d+)")
+    if spell then Add("+" .. spell .. " Spell Damage")
+    elseif healing then Add("+" .. healing .. " Healing") end
+
+    n = d:match("chance to hit[%a ]- by (%d+)%%")
+    if n then Add("Equip: Improves your chance to hit by " .. n .. "%.") end
+    n = d:match("critical strike[%a ]- by (%d+)%%")
+    if n then Add("Equip: Improves your chance to get a critical strike by " .. n .. "%.") end
+    n = d:match("attack speed by (%d+)%%")
+    if n then Add("Equip: Increases your attack speed by " .. n .. "%.") end
+    n = d:match("chance to block[%a ]- by (%d+)%%")
+    if n then Add("Equip: Increases your chance to block attacks with a shield by " .. n .. "%.") end
+    n = d:match("chance to dodge[%a ]- by (%d+)%%")
+    if n then Add("Equip: Increases your chance to dodge an attack by " .. n .. "%.") end
+    n = d:match("block value[%a ]- by (%d+)")
+    if n then Add("Equip: Increases the block value of your shield by " .. n .. ".") end
+
+    -- "increase Strength by 7", "increase ranged attack power by 24", ...
+    for name, num in d:gmatch("increases? ([%a ]-) by (%d+)") do
+        name = name:gsub("^your ", ""):gsub("^the ", ""):gsub("^its wearer's ", "")
+        if name == "ranged attack power" then
+            Add("Equip: +" .. num .. " Ranged Attack Power.")
+        elseif PRIMARY[name] then
+            Add("+" .. num .. " " .. PRIMARY[name])
+        end
+    end
+    return out
+end
+
+local descStats = {}      -- spell -> stats table (may be empty: not rated)
+local loadAsked = {}
+
+-- stats table, or nil while the spell text is still loading
+local function EnchantStats(spell)
+    local c = descStats[spell]
+    if c then return c end
+    local desc = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spell)
+    if (not desc or desc == "") and GetSpellDescription then desc = GetSpellDescription(spell) end
+    if not desc or desc == "" then
+        if not loadAsked[spell] and Spell and Spell.CreateFromSpellID then
+            loadAsked[spell] = true
+            pcall(function()
+                Spell:CreateFromSpellID(spell):ContinueOnSpellLoad(function()
+                    if ns.RequestRefresh then ns.RequestRefresh() end
+                end)
+            end)
+        end
+        return nil
+    end
+    local stats = {}
+    for _, line in ipairs(DescLines(desc)) do ns._ParseLine(line, stats) end
+    -- same leftovers as on items: Health as Stamina, Mana as Intellect
+    if stats._health then stats.Stamina = (stats.Stamina or 0) + stats._health / 10 end
+    if stats._mana then stats.Intellect = (stats.Intellect or 0) + stats._mana / 15 end
+    stats._health, stats._mana = nil, nil
+    descStats[spell] = stats
+    return stats
+end
+
+-------------------------------------------------------------------------------
+--  Comparison with the gear you wear
+-------------------------------------------------------------------------------
+-- Equipped slots this enchant can go on: { { slot, with, bare, info } }, or
+-- nil while equipment data is still loading.
+local function Targets(spell)
+    local data = SlotData(spell)
+    if not data then return NONE end
+    local cls, invMask, subMask = data[1], data[2], data[3]
+    local slots = (cls == 2) and WEAPON_SLOTS or ARMOR_SLOTS
+    local out = {}
+    for _, slot in ipairs(slots) do
+        local link = GetInventoryItemLink("player", slot)
+        if not link and GetInventoryItemID("player", slot) then return nil end
+        if link then
+            local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
+            if classID == cls and Bit(invMask, INVTYPE[equipLoc]) and Bit(subMask, subclassID) then
+                local bare = ns.ItemString(link)
+                local with = ns.BuildItemString(link, true)
+                if bare and with then out[#out + 1] = { slot = slot, bare = bare, with = with } end
+            end
+        end
+    end
+    return out
+end
+
+-- The enchant's stats for one target item: flat weapon damage becomes DPS on
+-- the same stats that item's own DPS counts for.
+local function StatsFor(stats, target)
+    if not stats._wdmg then return stats end
+    local info = ns.Parse(target.bare)
+    local out = {}
+    for k, v in pairs(stats) do if k ~= "_wdmg" then out[k] = v end end
+    local speed = info and info.stats and info.stats.Speed
+    if speed and speed > 0 then
+        local dps = stats._wdmg / speed
+        for k in pairs(info.stats) do
+            if k:find("Dps$") then out[k] = (out[k] or 0) + dps end
+        end
+    end
+    return out
+end
+
+local compareCache = {}   -- spell -> rows | false
+
+-- { { id, new, cur, slot, up, gain }, ... } for every active profile, or
+-- nil while data is loading. rows.unrated: the enchant has no stat value;
+-- rows.noTarget: nothing equipped that takes it.
+local function Compare(spell)
+    local c = compareCache[spell]
+    if c ~= nil then return c or nil end
+    local stats = EnchantStats(spell)
+    if not stats then return nil end
+    local targets = Targets(spell)
+    if not targets then return nil end
+    local rows = {}
+    if not next(stats) then rows.unrated = true end
+    if #targets == 0 then rows.noTarget = true end
+    local pending = false
+    for _, id in ipairs(ns.ActiveProfiles()) do
+        local best
+        for _, t in ipairs(targets) do
+            local with, bare = ns.Score(id, t.with), ns.Score(id, t.bare)
+            if with == nil or bare == nil then
+                pending = true
+            elseif with and bare then
+                local cur = with - bare
+                local new = ns.ScoreStats(id, StatsFor(stats, t))
+                if new then
+                    local gain = new - cur
+                    if not best or gain > best.gain then
+                        best = { id = id, new = new, cur = cur, slot = t.slot, gain = gain }
+                    end
+                end
+            end
+        end
+        if best then
+            best.up = best.new > 0 and best.gain > 1e-6
+            best.rel = best.cur > 0 and (best.gain / best.cur) or math.huge
+            rows[#rows + 1] = best
+        end
+    end
+    if pending then return nil end
+    compareCache[spell] = rows
+    return rows
+end
+
+local upCache = {}
+-- Arrow profiles, same shape as ns.UpgradeProfiles: best first.
+function ns.EnchantUpgradeProfiles(spell)
+    local c = upCache[spell]
+    if c then return c end
+    local rows = Compare(spell)
+    if not rows then return nil end
+    local out = {}
+    for i, r in ipairs(rows) do
+        local p = ns.GetProfile(r.id)
+        if r.up and p and p.arrow then
+            out[#out + 1] = { id = r.id, gain = r.rel, prio = ns.Priority(r.id), order = i }
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.prio ~= b.prio then return a.prio > b.prio end
+        if a.gain ~= b.gain then return a.gain > b.gain end
+        return a.order < b.order
+    end)
+    if #out == 0 then out = NONE end
+    upCache[spell] = out
+    return out
+end
+
+-- Everything that wipes item upgrades (weights, profiles, equipment, level)
+-- also wipes these.
+local prevWipe = ns.WipeUpgrades
+function ns.WipeUpgrades(...)
+    wipe(compareCache); wipe(upCache)
+    if prevWipe then return prevWipe(...) end
+end
+
+-------------------------------------------------------------------------------
+--  Naowh's detail pane: one line per profile above the price lines
+-------------------------------------------------------------------------------
+local detailHooked = false
+local detailText
+
+local function Fmt(v) return ns.FormatNumber and ns.FormatNumber(v) or ("%.1f"):format(v) end
+
+local function PaintDetail()
+    local nf = _G.NaowhForever
+    local P = nf and nf.Professions
+    local win = _G.NaowhForeverProfessions
+    local d = win and win.detail
+    if not (P and d and d.profit) then return end
+    if not detailText then
+        detailText = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        detailText:SetJustifyH("LEFT")
+        detailText:SetPoint("BOTTOMLEFT", d.profit, "TOPLEFT", 0, 10)
+        detailText:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+        detailText:SetSpacing(2)
+    end
+    local s = ns.Settings()
+    local ok, info = pcall(P.Recipes.SelectedInfo)
+    local spell = ok and info and info.recipeID
+    if not (s and s.arrowEnchant and d:IsShown() and spell and SlotData(spell)) then
+        detailText:Hide()
+        return
+    end
+    local rows = Compare(spell)
+    local lines = { "|cff9a9a9eStat Weights vs. current enchant|r" }
+    if not rows then
+        lines[2] = "|cff6b6b70Loading ...|r"
+        C_Timer.After(0.5, function() if detailText:IsShown() then PaintDetail() end end)
+    elseif rows.noTarget then
+        lines[2] = "|cff6b6b70None of your equipped items takes this enchant.|r"
+    elseif rows.unrated then
+        lines[2] = "|cff6b6b70Not rated: this enchant gives nothing your profiles weight.|r"
+    else
+        for _, r in ipairs(rows) do
+            local p = ns.GetProfile(r.id)
+            local verdict
+            if r.up then
+                verdict = r.rel == math.huge and "|cff40ff40upgrade|r"
+                    or ("|cff40ff40+%d%%|r"):format(math.floor(r.rel * 100 + 0.5))
+            else
+                verdict = "|cff6b6b70no upgrade|r"
+            end
+            lines[#lines + 1] = ("%s%s|r  %s: %s  vs. current %s   %s"):format(ns.ProfileHex(r.id), p.name,
+                SLOT_NAME[r.slot] or "", Fmt(r.new), Fmt(r.cur), verdict)
+        end
+        if #rows == 0 then lines[2] = "|cff6b6b70No active profile.|r" end
+    end
+    detailText:SetText(table.concat(lines, "\n"))
+    detailText:Show()
+end
+
+function ns.HookEnchantDetail()
+    if detailHooked then return end
+    local nf = _G.NaowhForever
+    local Detail = nf and nf.Professions and nf.Professions.Detail
+    if not (Detail and type(Detail.Render) == "function") then return end
+    detailHooked = true
+    hooksecurefunc(Detail, "Render", function()
+        local ok, err = pcall(PaintDetail)
+        if not ok then geterrorhandler()(err) end
+    end)
+    ns.OnChange(function() if detailText and detailText:IsShown() then pcall(PaintDetail) end end)
+end
