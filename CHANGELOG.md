@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.4
+- Addon icon without the round frame (only the symbol).
+
 ## v2.7.3
 - New green addon icon (minimap button and AddOn list).
 
