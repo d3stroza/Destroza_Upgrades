@@ -302,6 +302,14 @@ local function InitDB()
         end
         db.trollSustain2 = true
     end
+    -- Armor 0.18 -> 0.13: each point is worth less the more armor you have
+    -- already (a mid value for leveling). Once.
+    if not db.trollSustain3 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Troll Warrior Sustain" and p.weights then p.weights.Armor = 0.13 end
+        end
+        db.trollSustain3 = true
+    end
     -- Warrior profiles: Spirit now falls 1 -> 0.4 instead of 1 -> 0 (health
     -- regeneration still counts at 60 for players who never eat). Once, and
     -- only where Spirit still has the old 1 -> 0 curve.

@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.2
+- "Troll Warrior Sustain": Armor 0.18 -> 0.13 (armor is worth less the more you already have; a mid value for leveling).
+
 ## v2.7.1
 - "Troll Warrior Sustain" tuned for long AoE pulls: Dodge 20, Parry 20, Block 14, Agility 1.3, Stamina 2.5, Block Value 0.2 (damage stats unchanged).
 
