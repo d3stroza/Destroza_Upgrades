@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.3
+- New green addon icon (minimap button and AddOn list).
+
 ## v2.7.2
 - "Troll Warrior Sustain": Armor 0.18 -> 0.13 (armor is worth less the more you already have; a mid value for leveling).
 

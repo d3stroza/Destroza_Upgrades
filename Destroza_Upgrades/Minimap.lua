@@ -4,7 +4,7 @@
 
 local ADDON_NAME, ns = ...
 
-local ICON = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\arrow"
+local ICON = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\icon"
 local btn
 
 local function UpdatePos()
@@ -25,16 +25,10 @@ local function Create()
     btn:RegisterForDrag("LeftButton")
     btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
-    local bg = btn:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(20, 20)
-    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-    bg:SetPoint("TOPLEFT", 7, -5)
-
-    local icon = btn:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(17, 17)
+    local icon = btn:CreateTexture(nil, "BACKGROUND")
+    icon:SetSize(20, 20)
     icon:SetTexture(ICON)
-    icon:SetVertexColor(ns.Accent())
-    icon:SetPoint("TOPLEFT", 7, -6)
+    icon:SetPoint("CENTER", 0, 1)
 
     local border = btn:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)
