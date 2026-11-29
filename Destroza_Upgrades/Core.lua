@@ -222,7 +222,6 @@ local DEFAULT_SETTINGS = {
     ahLimitEff = false,           -- AH Upgrades: the max. price limits the effective cost instead
     ahProfile = nil,              -- AH Upgrades: profile id (nil = highest priority active profile)
     ahSort = "value",             -- AH Upgrades offers: "value" (score per gold) | "gain" | "price"
-    trollSpiritBonus = 0.75,      -- Troll warriors / rogues: + this on the Spirit weight (racial Regeneration)
 }
 
 local db, cdb
@@ -268,8 +267,28 @@ local function InitDB()
     for k, v in pairs(DEFAULT_SETTINGS) do
         if db.settings[k] == nil then db.settings[k] = v end
     end
-    -- Troll Spirit used to be a multiplier; it is a flat bonus now
+    -- Troll Spirit: first a multiplier, then a flat bonus setting; both gone
+    -- now -- the bonus lives in the profile's own Spirit weight.
+    local trollBonus = tonumber(db.settings.trollSpiritBonus) or 0.75
     db.settings.trollSpirit, db.settings.trollSpirit175, db.settings.trollSpirit15 = nil, nil, nil
+    db.settings.trollSpiritBonus = nil
+    -- "Warrior Immortal Puller" becomes "Troll Warrior Sustain": the troll
+    -- bonus moves into its Spirit weight, Hp5 counts as much as Spirit's
+    -- regeneration in combat (2.25 per 0.48 HP/5s -> 4.7). Once.
+    if not db.trollSustain1 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Warrior Immortal Puller" and p.weights then
+                p.name = "Troll Warrior Sustain"
+                if p.weights.Spirit then p.weights.Spirit = p.weights.Spirit + trollBonus end
+                if p.levelScale and p.levelScale.Spirit then
+                    local ls = p.levelScale.Spirit
+                    ls.lo, ls.hi = (ls.lo or 0) + trollBonus, (ls.hi or 0) + trollBonus
+                end
+                p.weights.Hp5 = 4.7
+            end
+        end
+        db.trollSustain1 = true
+    end
     -- Warrior profiles: Spirit now falls 1 -> 0.4 instead of 1 -> 0 (health
     -- regeneration still counts at 60 for players who never eat). Once, and
     -- only where Spirit still has the old 1 -> 0 curve.
@@ -1135,21 +1154,11 @@ local function LevelFraction(from)
     return math.min(1, math.max(0, ((lvl or 1) - start) / (ns.MAX_LEVEL - start)))
 end
 
--- Racial bonus on a stat's weight for the character you are on.
--- Troll "Regeneration" on Forever: +20% health regeneration, and 20% of it
--- keeps going in combat. For classes without mana (Warrior, Rogue) Spirit is
--- only health regeneration, so a flat bonus (default +0.75) is added to their
--- Spirit weight -- at every level, also when the profile's curve is low.
--- It only applies when the profile weights Spirit at all. Casters' Spirit is
--- mostly mana: unchanged.
-local NO_MANA = { WARRIOR = true, ROGUE = true }
+-- Racial bonus on a stat's weight. Until 2.6 Troll Warriors / Rogues got a
+-- flat bonus on Spirit here; since 2.7.0 it belongs in the profile itself.
+-- (2.7.0: no automatic bonus any more -- put it into the profile's Spirit weight.)
 function ns.RaceBonus(stat)
-    if stat ~= "Spirit" then return 0 end
-    local _, race = UnitRace("player")
-    local _, cls = UnitClass("player")
-    if race ~= "Troll" or not NO_MANA[cls] then return 0 end
-    local s = ns.Settings()
-    return (s and tonumber(s.trollSpiritBonus)) or 0.75
+    return 0
 end
 
 -- The weight that counts right now (level-scaled when switched on).

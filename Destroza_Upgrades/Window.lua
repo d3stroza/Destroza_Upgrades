@@ -857,23 +857,6 @@ local function CreateDisplayView(parent)
     ToggleSetting("countEnchants", "Count enchants on equipped items",
         "Stat enchants on your equipped items count in the comparison.", 240)
     y = y - 30
-    local lt = W.Text(c, 12, C.dim); lt:SetPoint("TOPLEFT", 8, y - 3); lt:SetText("Troll: Spirit +")
-    local trollVal = W.Text(c, 12)
-    local troll = W.Slider(c, 140, function(value)
-        value = math.floor(value * 20 + 0.5) / 20
-        trollVal:SetText(Fmt(value))
-        S().trollSpiritBonus = value
-        if dv.trollTimer then dv.trollTimer:Cancel() end
-        dv.trollTimer = C_Timer.NewTimer(0.25, function() dv.trollTimer = nil; ns.Changed("weights") end)
-    end)
-    troll:SetPoint("TOPLEFT", 110, y - 3)
-    trollVal:SetPoint("LEFT", troll, "RIGHT", 8, 0)
-    local trollNote = W.Text(c, 11, C.muted)
-    trollNote:SetPoint("LEFT", trollVal, "RIGHT", 14, 0)
-    trollNote:SetText("Troll Warriors and Rogues only: Regeneration (+20%, 20% in combat)")
-    dv.troll, dv.trollVal = troll, trollVal
-    y = y - 34
-
     Head("Other")
     ToggleSetting("minimapButton", "Minimap button", "The Destroza Upgrades button at the minimap. Off: open the window with /dupgrades.")
     local reset = W.Button(c, "Reset all display settings", 270, 20, function()
@@ -904,8 +887,6 @@ local function FillDisplayView()
         w:SetAlpha(anyArrow and 1 or 0.35)
         if w.EnableMouse then w:EnableMouse(anyArrow) end
     end
-    dv.troll:SetQuiet(0, 1.5, 0.05, s.trollSpiritBonus or 0.75)
-    dv.trollVal:SetText(Fmt(s.trollSpiritBonus or 0.75))
 end
 
 -------------------------------------------------------------------------------

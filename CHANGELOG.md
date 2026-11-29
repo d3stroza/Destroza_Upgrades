@@ -1,5 +1,9 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.0
+- Removed the "Troll: Spirit +" setting. A Spirit bonus for Troll regeneration now belongs in the profile's own Spirit weight.
+- A profile named "Warrior Immortal Puller" becomes **"Troll Warrior Sustain"** once: the troll bonus is added to its Spirit weight and Hp5 is set to 4.7 - as much per HP as Spirit's regeneration in combat.
+
 ## v2.6.0
 - AH Upgrades: **heatmap** on the character slots - the stronger the tint, the better the deal (score per gold), plus a rank badge (1 = best slot).
 - AH Upgrades: the price age is a coloured badge: green under 1 h, yellow under 24 h, red older.

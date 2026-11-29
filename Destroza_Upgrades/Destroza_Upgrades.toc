@@ -3,7 +3,7 @@
 ## Notes: Pawn-style stat weights for WoW Forever: item scores, upgrade arrows and cheap Auction House upgrades (with Naowh Forever's prices).
 ## Notes-deDE: Stat-Gewichte wie Pawn für WoW Forever: Item-Scores, Upgrade-Pfeile und günstige Upgrades aus dem Auktionshaus (mit Naowh-Forever-Preisen).
 ## Author: Gerrit
-## Version: 2.6.0
+## Version: 2.7.0
 ## IconTexture: Interface\AddOns\Destroza_Upgrades\Media\arrow
 ## Category: Equipment
 ## Category-deDE: Ausrüstung
