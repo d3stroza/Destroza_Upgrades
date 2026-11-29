@@ -556,6 +556,13 @@ local function SlotButton(parent, def, textLeft)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(SLOT_W, SLOT_H)
     b.def = def
+    -- heatmap: the whole slot tinted by how much its best upgrade is worth,
+    -- fading towards the text side
+    b.heat = b:CreateTexture(nil, "BACKGROUND")
+    b.heat:SetAllPoints()
+    b.heat:SetTexture(W.FLAT)
+    b.heat:Hide()
+    b.heatLeft = not textLeft
     b.icon = CreateFrame("Frame", nil, b, "BackdropTemplate")
     b.icon:SetSize(ICON + 4, ICON + 4)
     b.tex = b.icon:CreateTexture(nil, "ARTWORK")
@@ -574,6 +581,14 @@ local function SlotButton(parent, def, textLeft)
         b.line:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3)
     end
     b.name:SetText(def.name)
+    -- rank of this slot among all upgrades (1 = best value), square badge
+    b.rank = CreateFrame("Frame", nil, b.icon, "BackdropTemplate")
+    b.rank:SetSize(16, 16)
+    b.rank:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", 3, -3)
+    b.rank:SetFrameLevel(b.icon:GetFrameLevel() + 2)
+    b.rank.text = W.Text(b.rank, 10)
+    b.rank.text:SetPoint("CENTER", 0, 0)
+    b.rank:Hide()
     b:SetScript("OnClick", function(self)
         selected = def.key
         Render()
@@ -587,6 +602,10 @@ local function SlotButton(parent, def, textLeft)
             GameTooltip:AddDoubleLine("Score", GainText(o.gain), 1, 1, 1, 0.25, 1, 0.4)
             GameTooltip:AddDoubleLine("AH price", W.Money(o.price), 1, 1, 1, 1, 1, 1)
             GameTooltip:AddDoubleLine("Effective (minus vendor)", W.Money(o.eff), 1, 1, 1, 1, 1, 1)
+            if self.rank:IsShown() then
+                GameTooltip:AddLine(("Rank %s of all slots by score per gold - the stronger the tint, the better the deal.")
+                    :format(self.rank.text:GetText() or "?"), 0.7, 0.7, 0.7, true)
+            end
         else
             GameTooltip:SetText(def.name, 1, 1, 1)
             GameTooltip:AddLine("No cheap upgrade within your price limit.", 0.7, 0.7, 0.7, true)
@@ -614,6 +633,27 @@ local function PaintSlot(b, ranked)
         W.Backdrop(b.icon, { r * 0.35, g * 0.35, bl * 0.35, 1 }, tier and border or { r, g, bl, 1 })
     else
         W.Backdrop(b.icon, C.panel, border)
+    end
+    -- heat: share of the best value among all slots (0..1)
+    local rank, top = nil, ranked[1] and ranked[1].value or 0
+    if o then for i, x in ipairs(ranked) do if x == o then rank = i; break end end end
+    if o and top > 0 then
+        local t = math.max(0, math.min(1, o.value / top))
+        local c = tier == "hot" and { 0.12, 0.62, 0.46 } or { 0.94, 0.62, 0.15 }
+        local a = 0.06 + 0.22 * t
+        if b.heatLeft then
+            if not pcall(b.heat.SetGradient, b.heat, "HORIZONTAL", CreateColor(c[1], c[2], c[3], a), CreateColor(c[1], c[2], c[3], 0)) then b.heat:SetVertexColor(c[1], c[2], c[3], a) end
+        else
+            if not pcall(b.heat.SetGradient, b.heat, "HORIZONTAL", CreateColor(c[1], c[2], c[3], 0), CreateColor(c[1], c[2], c[3], a)) then b.heat:SetVertexColor(c[1], c[2], c[3], a) end
+        end
+        b.heat:Show()
+        W.Backdrop(b.rank, { 0.05, 0.05, 0.06, 0.95 }, { c[1], c[2], c[3], 1 })
+        b.rank.text:SetText(rank or "")
+        b.rank.text:SetTextColor(1, 1, 1)
+        b.rank:SetShown(rank ~= nil)
+    else
+        b.heat:Hide()
+        b.rank:Hide()
     end
     if o then
         local col = tier == "hot" and "|cff40d080" or "|cfff0a030"
@@ -850,9 +890,16 @@ end
 local function AgeText(at)
     if not at or at <= 0 then return "" end
     local d = math.max(0, time() - at)
-    if d < 3600 then return ("Prices from %d min ago"):format(math.floor(d / 60)) end
-    if d < 86400 then return ("Prices from %d h ago"):format(math.floor(d / 3600)) end
-    return ("Prices from %d days ago"):format(math.floor(d / 86400))
+    -- coloured badge: green < 1 h, yellow < 24 h, red older
+    local rgb, hex
+    if d < 3600 then rgb, hex = "64:255:64", "40ff40"
+    elseif d < 86400 then rgb, hex = "255:210:0", "ffd200"
+    else rgb, hex = "255:80:80", "ff5050" end
+    local txt
+    if d < 3600 then txt = ("Prices from %d min ago"):format(math.floor(d / 60))
+    elseif d < 86400 then txt = ("Prices from %d h ago"):format(math.floor(d / 3600))
+    else txt = ("Prices from %d days ago - rescan"):format(math.floor(d / 86400)) end
+    return ("|TInterface\\Buttons\\WHITE8X8:8:8:0:0:8:8:0:8:0:8:%s|t |cff%s%s|r"):format(rgb, hex, txt)
 end
 
 local ERRORS = {

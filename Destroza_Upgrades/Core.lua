@@ -1417,6 +1417,7 @@ end)
 
 SLASH_DESTROZASTATWEIGHTS1 = "/dsw"
 SLASH_DESTROZASTATWEIGHTS2 = "/statweights"
+SLASH_DESTROZASTATWEIGHTS3 = "/dupgrades"
 SlashCmdList.DESTROZASTATWEIGHTS = function(msg)
     msg = strtrim((msg or ""):lower())
     if msg == "dump" then

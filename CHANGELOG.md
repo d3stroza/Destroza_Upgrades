@@ -1,5 +1,14 @@
 # Patch notes – Destroza Upgrades
 
+## v2.6.0
+- AH Upgrades: **heatmap** on the character slots - the stronger the tint, the better the deal (score per gold), plus a rank badge (1 = best slot).
+- AH Upgrades: the price age is a coloured badge: green under 1 h, yellow under 24 h, red older.
+- Settings: the arrow options (position, size, colour, several) are greyed out while no place shows arrows.
+- Tooltips added for settings that had none.
+
+## v2.5.2
+- Local changes after v2.5.1 (not listed in detail).
+
 ## v2.5.1
 - Fixed: Item scores now also show on the comparison tooltips ("Equipped") when you compare an item with what you are wearing.
 

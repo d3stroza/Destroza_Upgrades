@@ -784,9 +784,10 @@ local function CreateDisplayView(parent)
         { "arrowAtlas", "AtlasLoot" }, { "arrowJournal", "Naowh Dungeon Journal" }, { "arrowCraft", "Naowh Professions" },
         { "arrowEnchant", "Enchants (Naowh Prof.)" },
     }
+    dv.spots = spots
     for i, e in ipairs(spots) do
         local col = (i - 1) % 3
-        ToggleSetting(e[1], e[2], nil, 8 + col * 180)
+        ToggleSetting(e[1], e[2], ("Show the upgrade arrow on item buttons in %s."):format(e[2]), 8 + col * 180)
         if col == 2 then y = y - 26 end
     end
     if #spots % 3 ~= 0 then y = y - 26 end
@@ -841,11 +842,14 @@ local function CreateDisplayView(parent)
     end, "When an item is an upgrade for several profiles.")
     multiDD:SetPoint("TOPLEFT", 300, y)
     dv.widgets[#dv.widgets + 1] = multiDD
+    -- greyed out while no place above shows arrows
+    dv.arrowWidgets = { lp, posDD, ls, size, sizeVal, lc, colorDD, dv.swatch, lm, multiDD }
     y = y - 36
 
     Head("Tooltip")
     ToggleSetting("tooltipScores", "Score per profile", "One line per active profile in the item tooltip.")
-    ToggleSetting("tooltipDelta", "Difference to equipped", nil, 240)
+    ToggleSetting("tooltipDelta", "Difference to equipped",
+        "Next to each profile's score: how much better or worse than what you wear in that slot.", 240)
     y = y - 34
 
     Head("Rules")
@@ -871,7 +875,7 @@ local function CreateDisplayView(parent)
     y = y - 34
 
     Head("Other")
-    ToggleSetting("minimapButton", "Minimap button")
+    ToggleSetting("minimapButton", "Minimap button", "The Destroza Upgrades button at the minimap. Off: open the window with /dupgrades.")
     local reset = W.Button(c, "Reset all display settings", 270, 20, function()
         W.Popup({ title = "Reset?", text = "Every setting on this page goes back to its default. Profiles stay.",
             okText = "Reset", onOk = function() ns.ResetSettings(); ns.Changed("settings"); Window.Refresh() end })
@@ -894,6 +898,12 @@ local function FillDisplayView()
     dv.sizeVal:SetText(s.arrowSize or 18)
     dv.swatch:Refresh()
     dv.swatch:SetShown(s.arrowColorMode == "custom")
+    local anyArrow = false
+    for _, e in ipairs(dv.spots) do if s[e[1]] then anyArrow = true; break end end
+    for _, w in ipairs(dv.arrowWidgets) do
+        w:SetAlpha(anyArrow and 1 or 0.35)
+        if w.EnableMouse then w:EnableMouse(anyArrow) end
+    end
     dv.troll:SetQuiet(0, 1.5, 0.05, s.trollSpiritBonus or 0.75)
     dv.trollVal:SetText(Fmt(s.trollSpiritBonus or 0.75))
 end
