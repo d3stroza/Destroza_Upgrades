@@ -289,6 +289,19 @@ local function InitDB()
         end
         db.trollSustain1 = true
     end
+    -- "Troll Warrior Sustain" tuned for standing in AoE pulls (per 1 % / point,
+    -- measured in HP saved per 5 s against same-level mobs): avoidance and
+    -- block up, Agility and Stamina up, Block Value down. Damage stats stay. Once.
+    if not db.trollSustain2 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Troll Warrior Sustain" and p.weights then
+                local w = p.weights
+                w.DodgeRating, w.ParryRating, w.BlockRating = 20, 20, 14
+                w.Agility, w.Stamina, w.BlockValue = 1.3, 2.5, 0.2
+            end
+        end
+        db.trollSustain2 = true
+    end
     -- Warrior profiles: Spirit now falls 1 -> 0.4 instead of 1 -> 0 (health
     -- regeneration still counts at 60 for players who never eat). Once, and
     -- only where Spirit still has the old 1 -> 0 curve.

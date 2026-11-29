@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.1
+- "Troll Warrior Sustain" tuned for long AoE pulls: Dodge 20, Parry 20, Block 14, Agility 1.3, Stamina 2.5, Block Value 0.2 (damage stats unchanged).
+
 ## v2.7.0
 - Removed the "Troll: Spirit +" setting. A Spirit bonus for Troll regeneration now belongs in the profile's own Spirit weight.
 - A profile named "Warrior Immortal Puller" becomes **"Troll Warrior Sustain"** once: the troll bonus is added to its Spirit weight and Hp5 is set to 4.7 - as much per HP as Spirit's regeneration in combat.
