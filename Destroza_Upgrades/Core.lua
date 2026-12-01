@@ -341,6 +341,36 @@ local function InitDB()
         end
         db.stamina15 = true
     end
+    -- "Warrior Protection" at 60: the offensive weights from Naowh's simmed
+    -- Forever defaults (MythicSim threat sim, in Stamina = 1, here x2.9 =
+    -- our Stamina at 60), Defense halfway to Naowh's (1.3 -> 2.8). Survival
+    -- weights and Agility (it carries dodge/armor here) stay. Level 1-54
+    -- keep their weights: Strength and Attack Power become level-scaled
+    -- from 55 like the others.
+    if not db.naowhProt1 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Warrior Protection" and p.class == "WARRIOR" and p.weights then
+                p.levelScale = p.levelScale or {}
+                local ls = p.levelScale
+                local function Late(stat, hi)
+                    if ls[stat] then ls[stat].hi = hi
+                    else
+                        local lo = p.weights[stat] or 0
+                        ls[stat] = { lo = lo, hi = hi, from = 55 }
+                    end
+                end
+                Late("Strength", 1.9)
+                Late("Ap", 0.84)
+                Late("HitRating", 23.2)
+                Late("CritRating", 20.3)
+                Late("HasteRating", 12.2)
+                Late("ExpertiseRating", 78.9)
+                Late("MeleeDps", 11.6)
+                Late("DefenseRating", 2.8)
+            end
+        end
+        db.naowhProt1 = true
+    end
     -- New stat "Damage on Block": every Warrior tank profile (example
     -- "Warrior Protection" or a name with "prot" / "tank") gets weight 1.0.
     -- Once, and only where the profile has no value for it yet.
@@ -501,13 +531,13 @@ ns.EXAMPLE_PROFILES = {
     -- rage while leveling), Hp5 1.5 -> 1 late (less eating between pulls).
     -- Damage stats stay linear: Hit 6 -> 24, Crit 0 -> 4 at level 1 (-> 18),
     -- Haste 2 -> 14, Agility 2.2 -> 1.7.
-    { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, Ap=1, Strength=2.2, '
+    { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, ApLevel1=1, ApLevel60=0.84, ApLateFrom=55, StrengthLevel1=2.2, StrengthLevel60=1.9, StrengthLateFrom=55, '
     .. 'StaminaLevel1=0.75, StaminaLevel60=2.9, StaminaLateFrom=55, '
-    .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=8, MeleeDpsLateFrom=55, '
-    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=50, ExpertiseRatingLateFrom=55, '
-    .. 'HitRatingLevel1=6, HitRatingLevel60=24, CritRatingLevel1=4, CritRatingLevel60=18, '
-    .. 'HasteRatingLevel1=2, HasteRatingLevel60=14, AgilityLevel1=2.2, AgilityLevel60=1.7, '
-    .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=1.3, DefenseRatingLateFrom=55, '
+    .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=11.6, MeleeDpsLateFrom=55, '
+    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=78.9, ExpertiseRatingLateFrom=55, '
+    .. 'HitRatingLevel1=6, HitRatingLevel60=23.2, CritRatingLevel1=4, CritRatingLevel60=20.3, '
+    .. 'HasteRatingLevel1=2, HasteRatingLevel60=12.2, AgilityLevel1=2.2, AgilityLevel60=1.7, '
+    .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=2.8, DefenseRatingLateFrom=55, '
     .. 'DodgeRatingLevel1=2, DodgeRatingLevel60=7, DodgeRatingLateFrom=55, '
     .. 'ParryRatingLevel1=2, ParryRatingLevel60=7, ParryRatingLateFrom=55, '
     .. 'BlockRatingLevel1=1, BlockRatingLevel60=3, BlockRatingLateFrom=55, '

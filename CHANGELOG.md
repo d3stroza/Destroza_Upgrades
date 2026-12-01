@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.9
+- "Warrior Protection" at level 60 takes the offensive weights from Naowh's simmed Forever defaults (MythicSim threat sim, converted from Stamina = 1 to this profile's Stamina 2.9): Strength 1.9, Attack Power 0.84, Hit 23.2, Crit 20.3, Haste 12.2, Expertise 78.9, Weapon DPS 11.6. Defense goes halfway to Naowh's (1.3 -> 2.8). Survival weights, Agility and every stat Naowh doesn't weigh (Damage on Block, Damage when Struck, Parry, Hp5, resistances, ...) stay as they were. Levels 1-54 are unchanged: Strength and Attack Power now climb from 55 like the other tank stats. Once, and in the example for new profiles.
+
 ## v2.7.8
 - WoW Forever patch (1 Stamina = 15 health, was 10): Stamina x1.25 in the profiles "Troll Warrior Sustain", "Warrior Protection" and "Warrior Arms PvP", once, plain and level-scaled weights. Not the full x1.5, because armor, dodge and parry gain too (their worth scales with total health, which rises about x1.3). New example seeds use the new values.
 
