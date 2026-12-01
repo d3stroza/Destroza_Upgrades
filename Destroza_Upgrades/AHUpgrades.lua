@@ -567,6 +567,7 @@ local function SlotButton(parent, def, textLeft)
     b.icon = CreateFrame("Frame", nil, b, "BackdropTemplate")
     b.icon:SetSize(ICON + 4, ICON + 4)
     b.tex = b.icon:CreateTexture(nil, "ARTWORK")
+    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- zoomed in like EllesmereUI
     b.tex:SetPoint("TOPLEFT", 2, -2)
     b.tex:SetPoint("BOTTOMRIGHT", -2, 2)
     b.name = W.Text(b, 12)
@@ -713,6 +714,7 @@ local function OfferRow(parent, i)
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.05)
     r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- zoomed in like EllesmereUI
     r.icon:SetSize(16, 16)
     r.icon:SetPoint("LEFT", 2, 0)
     r.cells = {}

@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.7
+- AH Upgrades: slot and item icons are zoomed in slightly (edges cropped by 8%), like EllesmereUI.
+
 ## v2.7.6
 - Profession tools never get an upgrade arrow and are never suggested by AH Upgrades: Mining Pick, Arclight Spanner, Gyromatic Micro-Adjustor, Blacksmith Hammer, Skinning Knife, Finkle's Skinner, all fishing poles (Fishing Pole, Strong, Darkwood, Big Iron, Blump Family, Nat Pagle's Extreme Angler FC-5000, Arcanite), Lucky Fishing Hat and Nat Pagle's Extreme Anglin' Boots.
 
