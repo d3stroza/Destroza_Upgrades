@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.12
+- "Warrior Protection" at level 60 also takes the tank sim's offensive weights: Strength 2.3, Agility 2.22, Crit 22.8, Haste 10, Expertise 131. Hit stays at 27.6 (the sim was at the hit cap) and Weapon DPS at 13.8 (the sim's 5.2 is far below every other source). Levels 1-54 unchanged; once, and in the example for new profiles.
+
 ## v2.7.11
 - "Warrior Protection" at level 60 takes its survival weights from a WoWSims-style tank sim ("Pre-BiS - Offensive", threat and mitigation mixed, converted to Attack Power = 1): Stamina 4.26, Armor 0.33, Dodge 4.89, Parry 9.44, Defense 2, Block 0, Block Value 2.89, Hp5 0.48. Offense and Hit stay (the sim's gear was at the hit cap). Levels 1-54 unchanged; once, and in the example for new profiles.
 

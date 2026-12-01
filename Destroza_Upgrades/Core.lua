@@ -417,6 +417,28 @@ local function InitDB()
         end
         db.simProt1 = true
     end
+    -- "Warrior Protection" at 60: the offensive weights from the same tank
+    -- sim too (Strength, Agility, Crit, Haste, Expertise). Hit stays (the
+    -- sim was at the hit cap), Weapon DPS stays (the sim's 5.2 is far below
+    -- every other source). Level 1-54 unchanged.
+    if not db.simProt2 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Warrior Protection" and p.class == "WARRIOR" and p.weights then
+                p.levelScale = p.levelScale or {}
+                local ls = p.levelScale
+                local function Set(stat, hi)
+                    if ls[stat] then ls[stat].hi = hi
+                    else ls[stat] = { lo = p.weights[stat] or 0, hi = hi, from = 55 } end
+                end
+                Set("Strength", 2.3)
+                Set("Agility", 2.22)
+                Set("CritRating", 22.8)
+                Set("HasteRating", 10)
+                Set("ExpertiseRating", 131)
+            end
+        end
+        db.simProt2 = true
+    end
     -- New stat "Damage on Block": every Warrior tank profile (example
     -- "Warrior Protection" or a name with "prot" / "tank") gets weight 1.0.
     -- Once, and only where the profile has no value for it yet.
@@ -577,12 +599,12 @@ ns.EXAMPLE_PROFILES = {
     -- rage while leveling), Hp5 1.5 -> 1 late (less eating between pulls).
     -- Damage stats stay linear: Hit 6 -> 24, Crit 0 -> 4 at level 1 (-> 18),
     -- Haste 2 -> 14, Agility 2.2 -> 1.7.
-    { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, ApLevel1=1, ApLevel60=1, ApLateFrom=55, StrengthLevel1=2.2, StrengthLevel60=2.26, StrengthLateFrom=55, '
+    { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, ApLevel1=1, ApLevel60=1, ApLateFrom=55, StrengthLevel1=2.2, StrengthLevel60=2.3, StrengthLateFrom=55, '
     .. 'StaminaLevel1=0.75, StaminaLevel60=4.26, StaminaLateFrom=55, '
     .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=13.81, MeleeDpsLateFrom=55, '
-    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=93.93, ExpertiseRatingLateFrom=55, '
-    .. 'HitRatingLevel1=6, HitRatingLevel60=27.62, CritRatingLevel1=4, CritRatingLevel60=24.17, '
-    .. 'HasteRatingLevel1=2, HasteRatingLevel60=14.52, AgilityLevel1=2.2, AgilityLevel60=2.02, '
+    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=131, ExpertiseRatingLateFrom=55, '
+    .. 'HitRatingLevel1=6, HitRatingLevel60=27.62, CritRatingLevel1=4, CritRatingLevel60=22.8, '
+    .. 'HasteRatingLevel1=2, HasteRatingLevel60=10, AgilityLevel1=2.2, AgilityLevel60=2.22, '
     .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=2, DefenseRatingLateFrom=55, '
     .. 'DodgeRatingLevel1=2, DodgeRatingLevel60=4.89, DodgeRatingLateFrom=55, '
     .. 'ParryRatingLevel1=2, ParryRatingLevel60=9.44, ParryRatingLateFrom=55, '
