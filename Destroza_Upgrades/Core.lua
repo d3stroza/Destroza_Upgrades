@@ -371,6 +371,27 @@ local function InitDB()
         end
         db.naowhProt1 = true
     end
+    -- "Warrior Protection": Attack Power back to 1 at 60 (it was 0.84 after
+    -- naowhProt1). Every level-60 weight x1/0.84, so all ratios stay; plain
+    -- weights become level-scaled from 55 (level 1-54 unchanged).
+    if not db.naowhProt2 then
+        local f = 1 / 0.84
+        local function R(v) return math.floor(v * f * 100 + 0.5) / 100 end
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Warrior Protection" and p.class == "WARRIOR" and p.weights and db.naowhProt1 then
+                p.levelScale = p.levelScale or {}
+                local ls = p.levelScale
+                for _, v in pairs(ls) do if type(v.hi) == "number" then v.hi = R(v.hi) end end
+                for stat, w in pairs(p.weights) do
+                    if type(w) == "number" and w ~= 0 and not ls[stat] and ns.LEVEL_SCALED and ns.LEVEL_SCALED[stat] then
+                        ls[stat] = { lo = w, hi = R(w), from = 55 }
+                    end
+                end
+                if ls.Ap then ls.Ap.hi = 1 end
+            end
+        end
+        db.naowhProt2 = true
+    end
     -- New stat "Damage on Block": every Warrior tank profile (example
     -- "Warrior Protection" or a name with "prot" / "tank") gets weight 1.0.
     -- Once, and only where the profile has no value for it yet.
@@ -531,21 +552,21 @@ ns.EXAMPLE_PROFILES = {
     -- rage while leveling), Hp5 1.5 -> 1 late (less eating between pulls).
     -- Damage stats stay linear: Hit 6 -> 24, Crit 0 -> 4 at level 1 (-> 18),
     -- Haste 2 -> 14, Agility 2.2 -> 1.7.
-    { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, ApLevel1=1, ApLevel60=0.84, ApLateFrom=55, StrengthLevel1=2.2, StrengthLevel60=1.9, StrengthLateFrom=55, '
-    .. 'StaminaLevel1=0.75, StaminaLevel60=2.9, StaminaLateFrom=55, '
-    .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=11.6, MeleeDpsLateFrom=55, '
-    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=78.9, ExpertiseRatingLateFrom=55, '
-    .. 'HitRatingLevel1=6, HitRatingLevel60=23.2, CritRatingLevel1=4, CritRatingLevel60=20.3, '
-    .. 'HasteRatingLevel1=2, HasteRatingLevel60=12.2, AgilityLevel1=2.2, AgilityLevel60=1.7, '
-    .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=2.8, DefenseRatingLateFrom=55, '
-    .. 'DodgeRatingLevel1=2, DodgeRatingLevel60=7, DodgeRatingLateFrom=55, '
-    .. 'ParryRatingLevel1=2, ParryRatingLevel60=7, ParryRatingLateFrom=55, '
-    .. 'BlockRatingLevel1=1, BlockRatingLevel60=3, BlockRatingLateFrom=55, '
-    .. 'BlockValueLevel1=0.3, BlockValueLevel60=2, BlockValueLateFrom=55, '
-    .. 'ArmorLevel1=0.02, ArmorLevel60=0.1, ArmorLateFrom=55, '
-    .. 'Hp5Level1=1.5, Hp5Level60=1, Hp5LateFrom=55, '
+    { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, ApLevel1=1, ApLevel60=1, ApLateFrom=55, StrengthLevel1=2.2, StrengthLevel60=2.26, StrengthLateFrom=55, '
+    .. 'StaminaLevel1=0.75, StaminaLevel60=3.45, StaminaLateFrom=55, '
+    .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=13.81, MeleeDpsLateFrom=55, '
+    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=93.93, ExpertiseRatingLateFrom=55, '
+    .. 'HitRatingLevel1=6, HitRatingLevel60=27.62, CritRatingLevel1=4, CritRatingLevel60=24.17, '
+    .. 'HasteRatingLevel1=2, HasteRatingLevel60=14.52, AgilityLevel1=2.2, AgilityLevel60=2.02, '
+    .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=3.33, DefenseRatingLateFrom=55, '
+    .. 'DodgeRatingLevel1=2, DodgeRatingLevel60=8.33, DodgeRatingLateFrom=55, '
+    .. 'ParryRatingLevel1=2, ParryRatingLevel60=8.33, ParryRatingLateFrom=55, '
+    .. 'BlockRatingLevel1=1, BlockRatingLevel60=3.57, BlockRatingLateFrom=55, '
+    .. 'BlockValueLevel1=0.3, BlockValueLevel60=2.38, BlockValueLateFrom=55, '
+    .. 'ArmorLevel1=0.02, ArmorLevel60=0.12, ArmorLateFrom=55, '
+    .. 'Hp5Level1=1.5, Hp5Level60=1.19, Hp5LateFrom=55, '
     .. 'FireResist=0.05, NatureResist=0.05, FrostResist=0.05, ShadowResist=0.05, ArcaneResist=0.05, '
-    .. 'BlockDamage=1, StruckDamage=2, IsTwoHand=X, IsFrill=X, SpiritLevel1=1, SpiritLevel60=0.4 )' },
+    .. 'BlockDamageLevel1=1, BlockDamageLevel60=1.19, BlockDamageLateFrom=55, StruckDamageLevel1=2, StruckDamageLevel60=2.38, StruckDamageLateFrom=55, IsTwoHand=X, IsFrill=X, SpiritLevel1=1, SpiritLevel60=0.48 )' },
     -- Warrior Fury (v4): damage first. Same model as Protection, but more of
     -- the damage comes from the weapons (white hits, Whirlwind) and crits also
     -- feed Flurry and rage, so Hit / Crit / Expertise / Haste are worth more

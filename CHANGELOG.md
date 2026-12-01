@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.10
+- "Warrior Protection": Attack Power is 1 again at level 60 (2.7.9 left it at 0.84). Every level-60 weight x1.19, so all ratios and upgrades stay the same; weights that didn't scale with level (Damage on Block, Damage when Struck, resistances) now climb from 55 like the rest, levels 1-54 unchanged. Level 60 now: Strength 2.26, Stamina 3.45, Hit 27.6, Crit 24.2, Haste 14.5, Expertise 93.9, Weapon DPS 13.8, Defense 3.33.
+
 ## v2.7.9
 - "Warrior Protection" at level 60 takes the offensive weights from Naowh's simmed Forever defaults (MythicSim threat sim, converted from Stamina = 1 to this profile's Stamina 2.9): Strength 1.9, Attack Power 0.84, Hit 23.2, Crit 20.3, Haste 12.2, Expertise 78.9, Weapon DPS 11.6. Defense goes halfway to Naowh's (1.3 -> 2.8). Survival weights, Agility and every stat Naowh doesn't weigh (Damage on Block, Damage when Struck, Parry, Hp5, resistances, ...) stay as they were. Levels 1-54 are unchanged: Strength and Attack Power now climb from 55 like the other tank stats. Once, and in the example for new profiles.
 
