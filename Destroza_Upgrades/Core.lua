@@ -320,6 +320,27 @@ local function InitDB()
         end
         db.spiritFloor04 = true
     end
+    -- WoW Forever patch: 1 Stamina now gives 15 health (was 10). Stamina in
+    -- the tank / sustain / PvP warrior profiles x1.25 (not the full x1.5:
+    -- armor, dodge and parry also gain, since they scale with total health).
+    -- Once; plain weights and level-scaled ones.
+    if not db.stamina15 then
+        local NAMES = { ["Troll Warrior Sustain"] = true, ["Warrior Protection"] = true, ["Warrior Arms PvP"] = true }
+        local function Up(v)
+            if type(v) ~= "number" then return v end
+            v = v * 1.25
+            local step = v < 1 and 0.05 or 0.1
+            return math.floor(v / step + 0.5) * step
+        end
+        for _, p in pairs(db.profiles or {}) do
+            if p.name and NAMES[p.name] then
+                if p.weights and p.weights.Stamina then p.weights.Stamina = Up(p.weights.Stamina) end
+                local ls = p.levelScale and p.levelScale.Stamina
+                if ls then ls.lo, ls.hi = Up(ls.lo), Up(ls.hi) end
+            end
+        end
+        db.stamina15 = true
+    end
     -- New stat "Damage on Block": every Warrior tank profile (example
     -- "Warrior Protection" or a name with "prot" / "tank") gets weight 1.0.
     -- Once, and only where the profile has no value for it yet.
@@ -481,7 +502,7 @@ ns.EXAMPLE_PROFILES = {
     -- Damage stats stay linear: Hit 6 -> 24, Crit 0 -> 4 at level 1 (-> 18),
     -- Haste 2 -> 14, Agility 2.2 -> 1.7.
     { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, Ap=1, Strength=2.2, '
-    .. 'StaminaLevel1=0.6, StaminaLevel60=2.3, StaminaLateFrom=55, '
+    .. 'StaminaLevel1=0.75, StaminaLevel60=2.9, StaminaLateFrom=55, '
     .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=8, MeleeDpsLateFrom=55, '
     .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=50, ExpertiseRatingLateFrom=55, '
     .. 'HitRatingLevel1=6, HitRatingLevel60=24, CritRatingLevel1=4, CritRatingLevel60=18, '
@@ -839,7 +860,7 @@ table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 6, tag = '( Pawn: v1: "Paladi
 -- behind as often). Never switched on by themselves: on the Profiles page by
 -- hand. All in one color (silver) so PvP arrows are told apart at a glance.
 ns.PVP_EXAMPLES = {}
-table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 7, pvp = true, tag = '( Pawn: v1: "Warrior Arms PvP": Class=Warrior, Ap=1, Strength=2, MeleeDps=14, TwoHandDps=2, TwoHandSpeed=5, RangedDps=0.5, Stamina=1.5, Armor=0.03, DodgeRating=1, ParryRating=1, Hp5=0.3, FireResist=0.15, NatureResist=0.15, FrostResist=0.15, ShadowResist=0.15, ArcaneResist=0.1, IsShield=X, IsFrill=X, IsOffHand=X, AgilityLevel1=1, AgilityLevel60=1.2, HitRatingLevel1=0, HitRatingLevel60=14, CritRatingLevel1=0, CritRatingLevel60=22, ExpertiseRatingLevel1=0, ExpertiseRatingLevel60=10, HasteRatingLevel1=0, HasteRatingLevel60=6, SpiritLevel1=0.5, SpiritLevel60=0 )' })
+table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 7, pvp = true, tag = '( Pawn: v1: "Warrior Arms PvP": Class=Warrior, Ap=1, Strength=2, MeleeDps=14, TwoHandDps=2, TwoHandSpeed=5, RangedDps=0.5, Stamina=1.9, Armor=0.03, DodgeRating=1, ParryRating=1, Hp5=0.3, FireResist=0.15, NatureResist=0.15, FrostResist=0.15, ShadowResist=0.15, ArcaneResist=0.1, IsShield=X, IsFrill=X, IsOffHand=X, AgilityLevel1=1, AgilityLevel60=1.2, HitRatingLevel1=0, HitRatingLevel60=14, CritRatingLevel1=0, CritRatingLevel60=22, ExpertiseRatingLevel1=0, ExpertiseRatingLevel60=10, HasteRatingLevel1=0, HasteRatingLevel60=6, SpiritLevel1=0.5, SpiritLevel60=0 )' })
 ns.PVP_EXAMPLES["Warrior Arms PvP"] = true
 table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 7, pvp = true, tag = '( Pawn: v1: "Paladin Retribution PvP": Class=Paladin, Ap=1, Strength=2.2, MeleeDps=14, TwoHandDps=2, TwoHandSpeed=5, SpellDamage=0.6, HolySpellDamage=0.6, Healing=0.3, Stamina=1.6, Intellect=0.6, Mp5=1.2, Armor=0.02, Agility=1, FireResist=0.15, NatureResist=0.15, FrostResist=0.15, ShadowResist=0.15, ArcaneResist=0.1, IsShield=X, IsFrill=X, IsOffHand=X, CritRatingLevel1=2, CritRatingLevel60=20, HitRatingLevel1=0, HitRatingLevel60=12, ExpertiseRatingLevel1=0, ExpertiseRatingLevel60=10, HasteRatingLevel1=0, HasteRatingLevel60=6, SpiritLevel1=0.3, SpiritLevel60=0.1 )' })
 ns.PVP_EXAMPLES["Paladin Retribution PvP"] = true

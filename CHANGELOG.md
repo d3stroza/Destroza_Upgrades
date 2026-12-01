@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.8
+- WoW Forever patch (1 Stamina = 15 health, was 10): Stamina x1.25 in the profiles "Troll Warrior Sustain", "Warrior Protection" and "Warrior Arms PvP", once, plain and level-scaled weights. Not the full x1.5, because armor, dodge and parry gain too (their worth scales with total health, which rises about x1.3). New example seeds use the new values.
+
 ## v2.7.7
 - AH Upgrades: slot and item icons are zoomed in slightly (edges cropped by 8%), like EllesmereUI.
 
