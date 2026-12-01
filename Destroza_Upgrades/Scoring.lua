@@ -213,11 +213,33 @@ local TRAINABLE = {
     DRUID   = { armor = Set(1, 2), weapon = Set(4, 5, 10, 13, 15) },
 }
 
+-- Level at which the trainer teaches it (classic rules). Until you are within
+-- TRAIN_WINDOW levels of it, an untrained type does not count as an upgrade:
+-- a level 12 Shaman should not get arrows on Mail he can only learn at 40.
+-- [class] = { armor = { [armor subclass] = level }, dualWield = level }
+local TRAIN_WINDOW = 5
+local TRAIN_LEVEL = {
+    WARRIOR = { armor = { [4] = 40 }, dualWield = 20 },
+    PALADIN = { armor = { [4] = 40 } },
+    HUNTER  = { armor = { [3] = 40 }, dualWield = 20 },
+    SHAMAN  = { armor = { [3] = 40 } },
+    ROGUE   = { dualWield = 10 },
+}
+
+local function CloseEnough(trainLevel)
+    if not trainLevel then return true end
+    local lvl = UnitLevel and UnitLevel("player") or 1
+    return lvl + TRAIN_WINDOW >= trainLevel
+end
+
 local function Trainable(classID, subclassID)
     local _, cls = UnitClass("player")
     local t = cls and TRAINABLE[cls]
     if not t then return false end
-    if classID == 4 then return t.armor[subclassID] or false end
+    local lv = TRAIN_LEVEL[cls]
+    if classID == 4 then
+        return (t.armor[subclassID] and CloseEnough(lv and lv.armor and lv.armor[subclassID])) or false
+    end
     if classID == 2 then return t.weapon[subclassID] or false end
     return false
 end
@@ -225,7 +247,21 @@ end
 local function CanLearnDualWield()
     local _, cls = UnitClass("player")
     local t = cls and TRAINABLE[cls]
-    return t and t.dualWield or false
+    if not (t and t.dualWield) then return false end
+    local lv = TRAIN_LEVEL[cls]
+    return CloseEnough(lv and lv.dualWield)
+end
+
+-- True when reaching `level` brings a trainable type into the window.
+function ns.TrainWindowOpensAt(level)
+    local _, cls = UnitClass("player")
+    local lv = cls and TRAIN_LEVEL[cls]
+    if not (lv and level) then return false end
+    if lv.dualWield and level + TRAIN_WINDOW == lv.dualWield then return true end
+    for _, l in pairs(lv.armor or {}) do
+        if level + TRAIN_WINDOW == l then return true end
+    end
+    return false
 end
 
 -- equipLoc -> slot list, or a weapon rule
@@ -735,7 +771,8 @@ end
 -- Can this character wear the item at all (level requirement ignored)?
 -- An armor or weapon type you haven't trained yet counts if your class can
 -- learn it at a trainer (Plate at 40, a new weapon skill at a weapon master);
--- the same goes for Dual Wield.
+-- the same goes for Dual Wield. Types with a level requirement at the trainer
+-- (Mail/Plate at 40, Dual Wield) only count from 5 levels before that.
 function ns.CanWear(info)
     if info.unusable then return false end
     if info.needsTraining and not Trainable(info.classID, info.subclassID) then return false end
@@ -775,7 +812,29 @@ function ns.UpgradeProfiles(itemString)
     return c
 end
 
+-- Profession tools that count as weapons or armor: never an upgrade.
+local NO_UPGRADE = {
+    [2901] = true,   -- Mining Pick
+    [6219] = true,   -- Arclight Spanner
+    [10498] = true,  -- Gyromatic Micro-Adjustor
+    [5956] = true,   -- Blacksmith Hammer
+    [7005] = true,   -- Skinning Knife
+    [15938] = true,  -- Finkle's Skinner
+    [6256] = true,   -- Fishing Pole
+    [6365] = true,   -- Strong Fishing Pole
+    [6366] = true,   -- Darkwood Fishing Pole
+    [6367] = true,   -- Big Iron Fishing Pole
+    [12225] = true,  -- Blump Family Fishing Pole
+    [19022] = true,  -- Nat Pagle's Extreme Angler FC-5000
+    [19970] = true,  -- Arcanite Fishing Pole
+    [19972] = true,  -- Lucky Fishing Hat
+    [19969] = true,  -- Nat Pagle's Extreme Anglin' Boots
+}
+ns.NO_UPGRADE = NO_UPGRADE
+
 function Compute(itemString)
+    local itemID = tonumber(itemString:match("item:(%d+)") or itemString:match("^(%d+)"))
+    if itemID and NO_UPGRADE[itemID] then return NONE end
     local info = ns.Parse(itemString)
     if info == nil then return nil end
     if not info or not ns.CanWear(info) then return NONE end
@@ -872,6 +931,12 @@ ev:SetScript("OnEvent", function(_, event, a)
             if ns.RequestRefresh then ns.RequestRefresh() end
         end)
     elseif event == "PLAYER_LEVEL_UP" then
+        -- Mail / Plate / Dual Wield come within 5 levels of the trainer:
+        -- what counts as wearable changes, so redo the upgrades.
+        if ns.TrainWindowOpensAt(a) then
+            C_Timer.After(0.5, function() ns.WipeParsed(); if ns.RequestRefresh then ns.RequestRefresh() end end)
+            return
+        end
         -- Only level-scaled weights (Spirit) change with the level: nothing
         -- to redo when no active profile uses them. UnitLevel lags the event
         -- by a moment, so recompute a little later.

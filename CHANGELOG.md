@@ -1,5 +1,11 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.6
+- Profession tools never get an upgrade arrow and are never suggested by AH Upgrades: Mining Pick, Arclight Spanner, Gyromatic Micro-Adjustor, Blacksmith Hammer, Skinning Knife, Finkle's Skinner, all fishing poles (Fishing Pole, Strong, Darkwood, Big Iron, Blump Family, Nat Pagle's Extreme Angler FC-5000, Arcanite), Lucky Fishing Hat and Nat Pagle's Extreme Anglin' Boots.
+
+## v2.7.5
+- Armor types and Dual Wield that the trainer only teaches at a certain level (Mail for Shamans and Hunters at 40, Plate for Warriors and Paladins at 40, Dual Wield) no longer count as upgrades while leveling. They count from 5 levels before you can learn them (e.g. Mail for a Shaman from level 35).
+
 ## v2.7.4
 - Addon icon without the round frame (only the symbol).
 

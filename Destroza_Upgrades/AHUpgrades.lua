@@ -203,6 +203,7 @@ local function Evaluate(entry)
         return "pending"
     end
     if minLevel and minLevel > (UnitLevel("player") or 1) then Why("level") return nil end
+    if ns.NO_UPGRADE and ns.NO_UPGRADE[id] then return nil end   -- profession tools
     if entry.live and entry.itemString then
         -- the variant's own name: "Wicked Chain Waistband of the Monkey"
         local vname = C_Item.GetItemInfo(entry.itemString)
