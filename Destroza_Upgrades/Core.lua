@@ -392,6 +392,31 @@ local function InitDB()
         end
         db.naowhProt2 = true
     end
+    -- "Warrior Protection" at 60: survival weights from a WoWSims-style
+    -- tank sim ("Pre-BiS - Offensive": threat and mitigation mixed, EP in
+    -- Attack Power = 1). Offense and Hit stay (the sim's gear sat at the hit
+    -- cap, so it measured hit near 0). Level 1-54 unchanged.
+    if not db.simProt1 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Warrior Protection" and p.class == "WARRIOR" and p.weights then
+                p.levelScale = p.levelScale or {}
+                local ls = p.levelScale
+                local function Set(stat, hi)
+                    if ls[stat] then ls[stat].hi = hi
+                    else ls[stat] = { lo = p.weights[stat] or 0, hi = hi, from = 55 } end
+                end
+                Set("Stamina", 4.26)
+                Set("Armor", 0.33)
+                Set("DodgeRating", 4.89)
+                Set("ParryRating", 9.44)
+                Set("DefenseRating", 2)
+                Set("BlockRating", 0)
+                Set("BlockValue", 2.89)
+                Set("Hp5", 0.48)
+            end
+        end
+        db.simProt1 = true
+    end
     -- New stat "Damage on Block": every Warrior tank profile (example
     -- "Warrior Protection" or a name with "prot" / "tank") gets weight 1.0.
     -- Once, and only where the profile has no value for it yet.
@@ -553,18 +578,18 @@ ns.EXAMPLE_PROFILES = {
     -- Damage stats stay linear: Hit 6 -> 24, Crit 0 -> 4 at level 1 (-> 18),
     -- Haste 2 -> 14, Agility 2.2 -> 1.7.
     { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, ApLevel1=1, ApLevel60=1, ApLateFrom=55, StrengthLevel1=2.2, StrengthLevel60=2.26, StrengthLateFrom=55, '
-    .. 'StaminaLevel1=0.75, StaminaLevel60=3.45, StaminaLateFrom=55, '
+    .. 'StaminaLevel1=0.75, StaminaLevel60=4.26, StaminaLateFrom=55, '
     .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=13.81, MeleeDpsLateFrom=55, '
     .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=93.93, ExpertiseRatingLateFrom=55, '
     .. 'HitRatingLevel1=6, HitRatingLevel60=27.62, CritRatingLevel1=4, CritRatingLevel60=24.17, '
     .. 'HasteRatingLevel1=2, HasteRatingLevel60=14.52, AgilityLevel1=2.2, AgilityLevel60=2.02, '
-    .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=3.33, DefenseRatingLateFrom=55, '
-    .. 'DodgeRatingLevel1=2, DodgeRatingLevel60=8.33, DodgeRatingLateFrom=55, '
-    .. 'ParryRatingLevel1=2, ParryRatingLevel60=8.33, ParryRatingLateFrom=55, '
-    .. 'BlockRatingLevel1=1, BlockRatingLevel60=3.57, BlockRatingLateFrom=55, '
-    .. 'BlockValueLevel1=0.3, BlockValueLevel60=2.38, BlockValueLateFrom=55, '
-    .. 'ArmorLevel1=0.02, ArmorLevel60=0.12, ArmorLateFrom=55, '
-    .. 'Hp5Level1=1.5, Hp5Level60=1.19, Hp5LateFrom=55, '
+    .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=2, DefenseRatingLateFrom=55, '
+    .. 'DodgeRatingLevel1=2, DodgeRatingLevel60=4.89, DodgeRatingLateFrom=55, '
+    .. 'ParryRatingLevel1=2, ParryRatingLevel60=9.44, ParryRatingLateFrom=55, '
+    .. 'BlockRatingLevel1=1, BlockRatingLevel60=0, BlockRatingLateFrom=55, '
+    .. 'BlockValueLevel1=0.3, BlockValueLevel60=2.89, BlockValueLateFrom=55, '
+    .. 'ArmorLevel1=0.02, ArmorLevel60=0.33, ArmorLateFrom=55, '
+    .. 'Hp5Level1=1.5, Hp5Level60=0.48, Hp5LateFrom=55, '
     .. 'FireResist=0.05, NatureResist=0.05, FrostResist=0.05, ShadowResist=0.05, ArcaneResist=0.05, '
     .. 'BlockDamageLevel1=1, BlockDamageLevel60=1.19, BlockDamageLateFrom=55, StruckDamageLevel1=2, StruckDamageLevel60=2.38, StruckDamageLateFrom=55, IsTwoHand=X, IsFrill=X, SpiritLevel1=1, SpiritLevel60=0.48 )' },
     -- Warrior Fury (v4): damage first. Same model as Protection, but more of

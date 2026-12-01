@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.11
+- "Warrior Protection" at level 60 takes its survival weights from a WoWSims-style tank sim ("Pre-BiS - Offensive", threat and mitigation mixed, converted to Attack Power = 1): Stamina 4.26, Armor 0.33, Dodge 4.89, Parry 9.44, Defense 2, Block 0, Block Value 2.89, Hp5 0.48. Offense and Hit stay (the sim's gear was at the hit cap). Levels 1-54 unchanged; once, and in the example for new profiles.
+
 ## v2.7.10
 - "Warrior Protection": Attack Power is 1 again at level 60 (2.7.9 left it at 0.84). Every level-60 weight x1.19, so all ratios and upgrades stay the same; weights that didn't scale with level (Damage on Block, Damage when Struck, resistances) now climb from 55 like the rest, levels 1-54 unchanged. Level 60 now: Strength 2.26, Stamina 3.45, Hit 27.6, Crit 24.2, Haste 14.5, Expertise 93.9, Weapon DPS 13.8, Defense 3.33.
 
