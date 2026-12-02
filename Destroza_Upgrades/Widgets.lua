@@ -11,13 +11,15 @@ local FLAT = "Interface\\Buttons\\WHITE8x8"
 W.FLAT = FLAT
 W.ARROW = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\arrow"
 
+-- Colours shared with Destroza_QoL / Destroza_Crafts (EllesmereUI's warm dark
+-- panel, faint white borders, the EUI accent).
 W.C = {
-    bg      = { 0.05, 0.05, 0.06, 0.97 },
-    panel   = { 0.09, 0.09, 0.10, 1 },
-    field   = { 0.12, 0.12, 0.13, 1 },
-    hover   = { 0.17, 0.17, 0.19, 1 },
-    border  = { 0, 0, 0, 1 },
-    line    = { 0.22, 0.22, 0.24, 1 },
+    bg      = { 0.069, 0.058, 0.047, 0.97 },
+    panel   = { 0.085, 0.072, 0.060, 1 },
+    field   = { 0.03, 0.025, 0.02, 0.6 },
+    hover   = { 0.06, 0.05, 0.04, 0.8 },
+    border  = { 1, 1, 1, 0.15 },
+    line    = { 1, 1, 1, 0.08 },
     text    = { 0.92, 0.92, 0.92 },
     dim     = { 0.60, 0.60, 0.62 },
     muted   = { 0.42, 0.42, 0.45 },
@@ -25,6 +27,17 @@ W.C = {
     warn    = { 1.00, 0.72, 0.20 },
     bad     = { 1.00, 0.35, 0.30 },
 }
+local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
+
+-- EllesmereUI's font, like the other Destroza addons
+function W.FontPath()
+    local eui = _G.EllesmereUI
+    if eui and eui.GetFontPath then
+        local ok, path = pcall(eui.GetFontPath)
+        if ok and path then return path end
+    end
+    return STANDARD_TEXT_FONT
+end
 
 function W.Safe(fn, ...)
     local ok, err = pcall(fn, ...)
@@ -59,8 +72,7 @@ end
 
 function W.Text(parent, size, color, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    local font = GameFontHighlight and GameFontHighlight:GetFont() or STANDARD_TEXT_FONT
-    fs:SetFont(font, size or 12, "")
+    fs:SetFont(W.FontPath(), size or 12, "")
     local c = color or W.C.text
     fs:SetTextColor(c[1], c[2], c[3])
     fs:SetJustifyH(justify or "LEFT")
@@ -93,23 +105,29 @@ end
 -------------------------------------------------------------------------------
 --  Button
 -------------------------------------------------------------------------------
+-- Same look as the Destroza_QoL / Destroza_Crafts buttons: dark warm field,
+-- faint white border, accent border on hover. "primary" gets an accent tint.
 function W.Button(parent, text, width, height, onClick, primary)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    b:SetSize(width or 80, height or 20)
+    b:SetSize(width or 80, height or 22)
     b.label = W.Text(b, 11)
     b.label:SetPoint("CENTER")
     b.label:SetText(text or "")
     function b:Paint()
         local over = self:IsMouseOver() and self:IsEnabled()
+        local r, g, bl = ns.Accent()
         if self.primary then
-            local r, g, bl = ns.Accent()
             local f = over and 0.55 or 0.4
             W.Backdrop(self, { r * f, g * f, bl * f, 1 }, { r, g, bl, 1 })
         else
-            W.Backdrop(self, over and W.C.hover or W.C.field, W.C.border)
+            W.Backdrop(self, W.C.field, over and { r, g, bl, 0.9 } or W.C.border)
         end
-        local c = self:IsEnabled() and W.C.text or W.C.muted
-        self.label:SetTextColor(c[1], c[2], c[3])
+        if self:IsEnabled() then
+            self.label:SetTextColor(1, 1, 1, over and 1 or 0.9)
+        else
+            local c = W.C.muted
+            self.label:SetTextColor(c[1], c[2], c[3], 1)
+        end
     end
     b.primary = primary
     b:SetScript("OnEnter", b.Paint)
@@ -123,7 +141,6 @@ function W.Button(parent, text, width, height, onClick, primary)
     return b
 end
 
--- Square icon button (Tabler-like glyph from a texture or a letter).
 function W.IconButton(parent, size, texture, onClick, tip)
     local b = W.Button(parent, "", size, size, onClick)
     if texture then
@@ -139,42 +156,52 @@ end
 -------------------------------------------------------------------------------
 --  Toggle switch (accent when on)
 -------------------------------------------------------------------------------
+-- The standard switch of the Destroza addons (EllesmereUI pill and knob).
+local TG = { W = 40, H = 20, PAD = 2, OFF = { 0.267, 0.267, 0.267, 0.65 }, ON_A = 0.75, KNOB_OFF_A = 0.5 }
 function W.Toggle(parent, get, set, label, tip)
     local f = CreateFrame("Button", nil, parent)
-    f:SetHeight(18)
-    local track = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    track:SetSize(28, 14)
+    f:SetHeight(TG.H)
+    local track = CreateFrame("Frame", nil, f)
+    track:SetSize(TG.W, TG.H)
     track:SetPoint("LEFT")
-    local knob = track:CreateTexture(nil, "OVERLAY")
-    knob:SetTexture(FLAT)
-    knob:SetSize(10, 10)
+    local pill = track:CreateTexture(nil, "BACKGROUND")
+    pill:SetAllPoints()
+    pill:SetTexture(MEDIA .. "toggle-pill")
+    local knobD = TG.H - 2 * TG.PAD
+    local knob = track:CreateTexture(nil, "ARTWORK")
+    knob:SetSize(knobD, knobD)
+    knob:SetTexture(MEDIA .. "toggle-knob")
     f.track, f.knob = track, knob
     if label then
-        f.label = W.Text(f, 12)
+        f.label = W.Text(f, 11)
         f.label:SetPoint("LEFT", track, "RIGHT", 6, 0)
         f.label:SetText(label)
-        f:SetWidth(36 + f.label:GetStringWidth())
+        f:SetWidth(TG.W + 8 + f.label:GetStringWidth())
     else
-        f:SetWidth(28)
+        f:SetWidth(TG.W)
     end
     function f:Refresh()
         local on = get() and true or false
         knob:ClearAllPoints()
         if on then
             local r, g, b = ns.Accent()
-            W.Backdrop(track, { r * 0.45, g * 0.45, b * 0.45, 1 }, { r, g, b, 1 })
-            knob:SetVertexColor(1, 1, 1)
-            knob:SetPoint("RIGHT", track, "RIGHT", -2, 0)
+            pill:SetVertexColor(r, g, b, TG.ON_A)
+            knob:SetVertexColor(1, 1, 1, 1)
+            knob:SetPoint("RIGHT", track, "RIGHT", -TG.PAD, 0)
         else
-            W.Backdrop(track, W.C.field, W.C.line)
-            knob:SetVertexColor(0.55, 0.55, 0.58)
-            knob:SetPoint("LEFT", track, "LEFT", 2, 0)
+            pill:SetVertexColor(TG.OFF[1], TG.OFF[2], TG.OFF[3], TG.OFF[4])
+            knob:SetVertexColor(1, 1, 1, TG.KNOB_OFF_A)
+            knob:SetPoint("LEFT", track, "LEFT", TG.PAD, 0)
         end
     end
     f:SetScript("OnClick", function(self)
         W.Safe(set, not get())
         self:Refresh()
     end)
+    if f.label then
+        f:SetScript("OnEnter", function() f.label:SetTextColor(1, 1, 1, 1) end)
+        f:SetScript("OnLeave", function() local c = W.C.text; f.label:SetTextColor(c[1], c[2], c[3], 1) end)
+    end
     if tip then W.Tooltip(f, label, tip) end
     f:Refresh()
     return f
@@ -185,12 +212,13 @@ end
 -------------------------------------------------------------------------------
 function W.Edit(parent, width, onCommit, numeric)
     local e = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
-    e:SetSize(width or 60, 20)
+    e:SetSize(width or 60, 22)
     e:SetAutoFocus(false)
-    e:SetFontObject(GameFontHighlightSmall)
-    e:SetTextInsets(5, 5, 0, 0)
+    e:SetFont(W.FontPath(), 11, "")
+    e:SetTextColor(1, 1, 1, 1)
+    e:SetTextInsets(6, 6, 0, 0)
     e:SetJustifyH(numeric and "RIGHT" or "LEFT")
-    W.Backdrop(e, W.C.field, W.C.border)
+    W.Backdrop(e, { 0, 0, 0, 0.5 }, W.C.border)
     local function Commit(self)
         self:ClearFocus()
         if onCommit then W.Safe(onCommit, self:GetText(), self) end
@@ -207,7 +235,8 @@ function W.Edit(parent, width, onCommit, numeric)
         self:HighlightText()
     end)
     e:SetScript("OnEditFocusLost", function(self)
-        self:SetBackdropBorderColor(0, 0, 0, 1)
+        local c = W.C.border
+        self:SetBackdropBorderColor(c[1], c[2], c[3], c[4])
         self:HighlightText(0, 0)
     end)
     return e
@@ -224,8 +253,7 @@ function W.Slider(parent, width, onChange)
     s:SetObeyStepOnDrag(true)
     s:EnableMouseWheel(false)
     local bar = s:CreateTexture(nil, "BACKGROUND")
-    bar:SetTexture(FLAT)
-    bar:SetVertexColor(W.C.field[1], W.C.field[2], W.C.field[3])
+    bar:SetColorTexture(1, 1, 1, 0.16)
     bar:SetPoint("LEFT")
     bar:SetPoint("RIGHT")
     bar:SetHeight(4)
@@ -242,7 +270,7 @@ function W.Slider(parent, width, onChange)
         local r, g, b = ns.Accent()
         local dim = not self:IsEnabled()
         local f = dim and 0.35 or 1
-        fill:SetVertexColor(r * f, g * f, b * f)
+        fill:SetVertexColor(r * f, g * f, b * f, 0.75)
         thumb:SetVertexColor(dim and 0.4 or 0.95, dim and 0.4 or 0.95, dim and 0.4 or 0.95)
         local lo, hi = self:GetMinMaxValues()
         local v = self:GetValue()
@@ -357,7 +385,7 @@ end
 --  items() returns { { text, checked, func, color = {r,g,b}, header, keep } }
 -------------------------------------------------------------------------------
 local menu
-local MENU_ROW = 18
+local MENU_ROW = 20
 
 local function MenuFrame()
     if menu then return menu end
@@ -365,7 +393,7 @@ local function MenuFrame()
     menu:SetFrameStrata("TOOLTIP")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
-    W.Backdrop(menu, { 0.07, 0.07, 0.08, 0.98 }, W.C.border)
+    W.Backdrop(menu, { W.C.bg[1], W.C.bg[2], W.C.bg[3], 0.98 }, W.C.border)
     menu.rows = {}
     menu:Hide()
     pcall(menu.RegisterEvent, menu, "GLOBAL_MOUSE_DOWN")
@@ -386,12 +414,12 @@ local function MenuRow(i)
     r:SetHeight(MENU_ROW)
     local hl = r:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.08)
+    hl:SetColorTexture(1, 1, 1, 0.06)
     r.check = r:CreateTexture(nil, "OVERLAY")
     r.check:SetTexture(FLAT)
     r.check:SetSize(6, 6)
     r.check:SetPoint("LEFT", 6, 0)
-    r.text = W.Text(r, 12)
+    r.text = W.Text(r, 11)
     r.text:SetPoint("LEFT", 18, 0)
     r.text:SetPoint("RIGHT", -6, 0)
     r:SetScript("OnClick", function(self)
@@ -448,7 +476,7 @@ end
 function W.CloseMenu() if menu then menu:Hide() end end
 
 function W.Dropdown(parent, width, getText, items, tip)
-    local b = W.Button(parent, "", width or 120, 20)
+    local b = W.Button(parent, "", width or 120, 22)
     b.label:ClearAllPoints()
     b.label:SetPoint("LEFT", 6, 0)
     b.label:SetPoint("RIGHT", -16, 0)
@@ -476,7 +504,7 @@ function W.Scroll(parent)
     sf:SetScrollChild(child)
     sf.child = child
     local bar = CreateFrame("Frame", nil, sf)
-    bar:SetWidth(3)
+    bar:SetWidth(4)
     bar:SetPoint("TOPRIGHT", sf, "TOPRIGHT", 0, 0)
     bar:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", 0, 0)
     local thumb = bar:CreateTexture(nil, "OVERLAY")
@@ -485,13 +513,12 @@ function W.Scroll(parent)
     function sf:UpdateBar()
         local h, ch = self:GetHeight(), child:GetHeight()
         if ch <= h + 1 then thumb:Hide() return end
-        local r, g, b = ns.Accent()
-        thumb:SetVertexColor(r, g, b, 0.7)
+        thumb:SetVertexColor(1, 1, 1, 0.27)
         local th = math.max(20, h * h / ch)
         local frac = self:GetVerticalScroll() / (ch - h)
         thumb:ClearAllPoints()
         thumb:SetPoint("TOP", bar, "TOP", 0, -frac * (h - th))
-        thumb:SetSize(3, th)
+        thumb:SetSize(4, th)
         thumb:Show()
     end
     sf:SetScript("OnMouseWheel", function(self, delta)
@@ -555,7 +582,7 @@ function W.Window(name, width, height, title, posKey)
     line:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
     line:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, 0)
 
-    f.close = W.Button(head, "x", 20, 20, function() f:Hide() end)
+    f.close = W.Button(head, "x", 20, 22, function() f:Hide() end)
     f.close:SetPoint("RIGHT", -6, 0)
 
     f.body = CreateFrame("Frame", nil, f)

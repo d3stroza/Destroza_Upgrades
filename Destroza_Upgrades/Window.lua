@@ -251,14 +251,14 @@ local function ScalePopover()
         p:Fill()
     end, true)
     p.from:SetPoint("LEFT", p.curve, "RIGHT", 6, 0)
-    p.toggle = W.Button(p, "", 150, 20, function()
+    p.toggle = W.Button(p, "", 150, 22, function()
         local on = ns.LevelScale(p.id, p.stat) ~= nil
         Quiet(ns.SetLevelScaled, p.id, p.stat, not on)
         Window.RefreshWeights()
         p:Fill()
     end)
     p.toggle:SetPoint("BOTTOMLEFT", 10, 10)
-    p.close = W.Button(p, "Done", 70, 20, function() p:Hide() end, true)
+    p.close = W.Button(p, "Done", 70, 22, function() p:Hide() end, true)
     p.close:SetPoint("BOTTOMRIGHT", -10, 10)
     function p:Fill()
         local ls = ns.LevelScale(self.id, self.stat)
@@ -684,7 +684,7 @@ local function CreateProfileView(parent)
     weightsScroll:SetPoint("TOPLEFT", 10, -72)
     weightsScroll:SetPoint("BOTTOMRIGHT", -6, 104)
 
-    addStatBtn = W.Button(weightsScroll.child, "+ Add stat", 130, 20, function(self)
+    addStatBtn = W.Button(weightsScroll.child, "+ Add stat", 130, 22, function(self)
         local id, p = Selected()
         if not p then return end
         W.OpenMenu(self, AddStatItems(id, p, ns.HiddenRows(p), false), 200)
@@ -859,12 +859,12 @@ local function CreateDisplayView(parent)
     y = y - 30
     Head("Other")
     ToggleSetting("minimapButton", "Minimap button", "The Destroza Upgrades button at the minimap. Off: open the window with /dupgrades.")
-    local reset = W.Button(c, "Reset all display settings", 270, 20, function()
+    local reset = W.Button(c, "Reset all display settings", 270, 22, function()
         W.Popup({ title = "Reset?", text = "Every setting on this page goes back to its default. Profiles stay.",
             okText = "Reset", onOk = function() ns.ResetSettings(); ns.Changed("settings"); Window.Refresh() end })
     end)
     reset:SetPoint("TOPLEFT", c, "TOPLEFT", 240, y)
-    local prof = W.Button(c, "Settings profiles", 160, 20, function()
+    local prof = W.Button(c, "Settings profiles", 160, 22, function()
         if _G.DestrozaProfiles then DestrozaProfiles.Open("statweights") end
     end)
     prof:SetPoint("LEFT", reset, "RIGHT", 10, 0)
@@ -913,7 +913,7 @@ local function Create()
     frame.tabs = {}
     local prevTab
     for _, t in ipairs({ { "weights", "Stat Weights" }, { "ah", "AH Upgrades" } }) do
-        local tab = W.Button(head, t[2], 100, 20, function() Window.ShowPage(t[1]) end)
+        local tab = W.Button(head, t[2], 100, 22, function() Window.ShowPage(t[1]) end)
         if prevTab then tab:SetPoint("LEFT", prevTab, "RIGHT", 4, 0)
         else tab:SetPoint("LEFT", frame.version, "RIGHT", 14, 1) end
         frame.tabs[t[1]] = tab
