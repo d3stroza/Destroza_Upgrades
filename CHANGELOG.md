@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.7.13
+- "Warrior Arms" at level 60 takes a WoWSims-style DPS sim's weights ("Pre-BiS - Arms", Attack Power = 1, under the hit cap): Strength 2.2, Agility 1.76, Hit 50.3, Crit 32.48, Haste 12.9, Expertise 15.7, two-hander DPS 16.71 (Melee DPS 14 + Two-Hand DPS 2.71). Stats the sim doesn't weigh (Stamina, Armor, Dodge, Parry, Hp5, resistances, weapon speed) stay. Strength and Two-Hand DPS change from 55 on only; once, and in the example for new profiles.
+
 ## v2.7.12
 - "Warrior Protection" at level 60 also takes the tank sim's offensive weights: Strength 2.3, Agility 2.22, Crit 22.8, Haste 10, Expertise 131. Hit stays at 27.6 (the sim was at the hit cap) and Weapon DPS at 13.8 (the sim's 5.2 is far below every other source). Levels 1-54 unchanged; once, and in the example for new profiles.
 

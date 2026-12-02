@@ -439,6 +439,29 @@ local function InitDB()
         end
         db.simProt2 = true
     end
+    -- "Warrior Arms" at 60: a WoWSims-style DPS sim ("Pre-BiS - Arms",
+    -- Attack Power = 1, under the hit cap). Weapon DPS: 14 (any weapon) +
+    -- 2.71 (two-hander) = the sim's 16.71. Stats the sim doesn't weigh stay.
+    if not db.simArms1 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Warrior Arms" and p.class == "WARRIOR" and p.weights then
+                p.levelScale = p.levelScale or {}
+                local ls = p.levelScale
+                local function Set(stat, hi)
+                    if ls[stat] then ls[stat].hi = hi
+                    else ls[stat] = { lo = p.weights[stat] or 0, hi = hi, from = 55 } end
+                end
+                Set("Strength", 2.2)
+                Set("Agility", 1.76)
+                Set("HitRating", 50.3)
+                Set("CritRating", 32.48)
+                Set("HasteRating", 12.9)
+                Set("ExpertiseRating", 15.7)
+                Set("TwoHandDps", 2.71)
+            end
+        end
+        db.simArms1 = true
+    end
     -- New stat "Damage on Block": every Warrior tank profile (example
     -- "Warrior Protection" or a name with "prot" / "tank") gets weight 1.0.
     -- Once, and only where the profile has no value for it yet.
@@ -775,13 +798,13 @@ table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 2, tag = '( Pawn: v1: "Paladi
 -- are the point). Agility 0.8 -> 1.2 (crit), defensive stats a little,
 -- resistances as tie-breakers, Spirit 1 -> 0. Shields, held-in-off-hand
 -- items and off-hand weapons excluded.
-table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 3, tag = '( Pawn: v1: "Warrior Arms": Class=Warrior, Ap=1, Strength=2, '
-    .. 'MeleeDps=14, TwoHandDps=2, TwoHandSpeed=4, RangedDps=0.5, '
+table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 3, tag = '( Pawn: v1: "Warrior Arms": Class=Warrior, Ap=1, StrengthLevel1=2, StrengthLevel60=2.2, StrengthLateFrom=55, '
+    .. 'MeleeDps=14, TwoHandDpsLevel1=2, TwoHandDpsLevel60=2.71, TwoHandDpsLateFrom=55, TwoHandSpeed=4, RangedDps=0.5, '
     .. 'Stamina=0.5, Armor=0.01, DefenseRating=0.1, DodgeRating=2, ParryRating=1.5, Hp5=0.3, '
     .. 'FireResist=0.05, NatureResist=0.05, FrostResist=0.05, ShadowResist=0.05, ArcaneResist=0.05, '
-    .. 'IsShield=X, IsFrill=X, IsOffHand=X, AgilityLevel1=0.8, AgilityLevel60=1.2, HitRatingLevel1=0, HitRatingLevel60=20, '
-    .. 'CritRatingLevel1=0, CritRatingLevel60=24, ExpertiseRatingLevel1=0, ExpertiseRatingLevel60=16, '
-    .. 'HasteRatingLevel1=0, HasteRatingLevel60=8, SpiritLevel1=1, SpiritLevel60=0.4 )' })
+    .. 'IsShield=X, IsFrill=X, IsOffHand=X, AgilityLevel1=0.8, AgilityLevel60=1.76, HitRatingLevel1=0, HitRatingLevel60=50.3, '
+    .. 'CritRatingLevel1=0, CritRatingLevel60=32.48, ExpertiseRatingLevel1=0, ExpertiseRatingLevel60=15.7, '
+    .. 'HasteRatingLevel1=0, HasteRatingLevel60=12.9, SpiritLevel1=1, SpiritLevel60=0.4 )' })
 
 -- Mage Fire (v1, added in 1.19.3; Warcraft Tavern, wow.gg Forever guides):
 -- same model as Frost, Spell Power = 1.0. Guide priority: Hit > Spell Power
