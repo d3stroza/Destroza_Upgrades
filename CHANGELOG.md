@@ -1,5 +1,10 @@
 # Patch notes – Destroza Upgrades
 
+## v2.9.0
+- New title bar like Destroza QoL and Crafts: "Destroza Upgrades", text tabs with an accent line, version and x at the right.
+- Tabs: **Stat Weights | AH Upgrades | Settings | Profiles**. Settings replaces the gear button; Profiles holds the account-wide settings profiles (the "Settings profiles" button is gone).
+- Shared Destroza Profiles (v2): the profile panel can sit inside a tab; the stand-alone window with every Destroza addon stays (QoL > Character Setup > Destroza Profiles).
+
 ## v2.8.0
 - Same look as Destroza_QoL and Destroza_Crafts: EllesmereUI's warm dark panel and font, faint white borders, buttons with an accent border on hover (22 px high), the standard pill switch (Media/toggle-pill, toggle-knob), edit boxes, slider tracks, menus and a thin white scrollbar in the same style. New media files: restart WoW once.
 

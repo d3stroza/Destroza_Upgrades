@@ -564,29 +564,76 @@ function W.Window(name, width, height, title, posKey)
     f:Hide()
     tinsert(UISpecialFrames, name)
 
+    -- head as in Destroza QoL / Crafts: "Destroza <name>" left, text tabs,
+    -- version and a plain x at the right, a thin line under it
     local head = CreateFrame("Frame", nil, f)
     head:SetPoint("TOPLEFT")
     head:SetPoint("TOPRIGHT")
-    head:SetHeight(30)
+    head:SetHeight(38)
     f.head = head
-    local mark = head:CreateTexture(nil, "OVERLAY")
-    mark:SetTexture(W.ARROW)
-    mark:SetSize(14, 14)
-    mark:SetPoint("LEFT", 10, 0)
-    mark:SetVertexColor(ns.Accent())
+    local mark = head:CreateTexture(nil, "OVERLAY")   -- kept for old callers, not shown
+    mark:Hide()
     f.mark = mark
-    f.title = W.Text(head, 13)
-    f.title:SetPoint("LEFT", mark, "RIGHT", 6, 0)
-    f.title:SetText(title)
-    local line = W.Line(f)
-    line:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
-    line:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, 0)
+    f.title = W.Text(head, 14)
+    f.title:SetPoint("TOPLEFT", 14, -12)
+    function f:PaintTitle()
+        local r, g, b = ns.Accent()
+        local rest = title:gsub("^Destroza%s*", "")
+        self.title:SetText(("|cff%02x%02x%02xDestroza|r %s"):format(r * 255, g * 255, b * 255, rest))
+    end
+    f:PaintTitle()
+    local line = f:CreateTexture(nil, "BORDER")
+    line:SetColorTexture(1, 1, 1, 0.08)
+    line:SetPoint("TOPLEFT", 1, -38)
+    line:SetPoint("TOPRIGHT", -1, -38)
+    line:SetHeight(1)
 
-    f.close = W.Button(head, "x", 20, 22, function() f:Hide() end)
-    f.close:SetPoint("RIGHT", -6, 0)
+    local close = CreateFrame("Button", nil, head)
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", -6, -6)
+    close.text = W.Text(close, 16)
+    close.text:SetPoint("CENTER")
+    close.text:SetText("x")
+    close.text:SetTextColor(1, 1, 1, 0.6)
+    close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1, 1) end)
+    close:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 1, 1, 0.6) end)
+    close:SetScript("OnClick", function() f:Hide() end)
+    f.close = close
+
+    -- text tabs with an accent line under the open one
+    f.tabList = {}
+    function f:AddTab(key, label, onClick)
+        local t = CreateFrame("Button", nil, head)
+        t:SetHeight(30)
+        t.text = W.Text(t, 13)
+        t.text:SetPoint("CENTER")
+        t.text:SetJustifyH("CENTER")
+        t.text:SetText(label)
+        t:SetWidth(math.ceil(t.text:GetStringWidth()) + 22)
+        t.under = t:CreateTexture(nil, "OVERLAY")
+        t.under:SetPoint("BOTTOMLEFT", 10, 0)
+        t.under:SetPoint("BOTTOMRIGHT", -10, 0)
+        t.under:SetHeight(2)
+        local prev = self.tabList[#self.tabList]
+        if prev then t:SetPoint("LEFT", prev, "RIGHT", 0, 0)
+        else t:SetPoint("TOPLEFT", self.title, "TOPRIGHT", 24, 7) end
+        t.key = key
+        t:SetScript("OnClick", onClick)
+        self.tabList[#self.tabList + 1] = t
+        return t
+    end
+    function f:PaintTabs(current)
+        local r, g, b = ns.Accent()
+        for _, t in ipairs(self.tabList) do
+            local on = t.key == current
+            t.text:SetTextColor(1, 1, 1, on and 1 or 0.6)
+            t.under:SetColorTexture(r, g, b, 1)
+            t.under:SetShown(on)
+        end
+    end
 
     f.body = CreateFrame("Frame", nil, f)
-    f.body:SetPoint("TOPLEFT", 0, -31)
+    f.body:SetPoint("TOPLEFT", 0, -39)
     f.body:SetPoint("BOTTOMRIGHT")
 
     f:SetScript("OnDragStart", f.StartMoving)

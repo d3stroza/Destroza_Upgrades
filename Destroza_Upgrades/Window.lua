@@ -7,7 +7,7 @@
 --          number beside them. Level scaling sits in the row itself (a chip
 --          like "0.6 -> 1.2"), exclusions are red chips, and a test field
 --          shows how each stat of a dropped item adds up to its score.
---   The gear button swaps the right side for the display settings (arrows,
+--   The Settings tab swaps the right side for the display settings (arrows,
 --   tooltip, rules, minimap button).
 
 local ADDON_NAME, ns = ...
@@ -17,14 +17,14 @@ local C = W.C
 local Window = {}
 ns.Window = Window
 
-local WIDTH, HEIGHT = 840, 600
+local WIDTH, HEIGHT = 840, 608
 local LEFT_W = 210
 local ROW_H = 24
 local LIST_ROW = 20
 
 local frame, list, right, profileView, displayView
-local page = "weights"          -- "weights" | "ah"
-local weightsPage, ahPage
+local page = "weights"          -- "weights" | "ah" | "settings" | "profiles"
+local weightsPage, ahPage, profilesPage
 local showOther = false
 local mode = "profile"   -- "profile" | "display"
 local quiet = 0          -- >0 while we change data ourselves (no full rebuild)
@@ -86,6 +86,7 @@ local function ListRow(i)
         end
         ns.Select(self.id)
         mode = "profile"
+        page = "weights"
         Window.Refresh()
         if button == "RightButton" then Window.ProfileMenu(self, self.id) end
     end)
@@ -744,7 +745,7 @@ local function FillProfileView()
 end
 
 -------------------------------------------------------------------------------
---  Display settings (gear button)
+--  Display settings (Settings tab)
 -------------------------------------------------------------------------------
 local dv = {}
 
@@ -864,11 +865,6 @@ local function CreateDisplayView(parent)
             okText = "Reset", onOk = function() ns.ResetSettings(); ns.Changed("settings"); Window.Refresh() end })
     end)
     reset:SetPoint("TOPLEFT", c, "TOPLEFT", 240, y)
-    local prof = W.Button(c, "Settings profiles", 160, 22, function()
-        if _G.DestrozaProfiles then DestrozaProfiles.Open("statweights") end
-    end)
-    prof:SetPoint("LEFT", reset, "RIGHT", 10, 0)
-    W.Tooltip(prof, "Settings profiles", "Account-wide profiles of the settings on this page: a Default for every character, own choice per character, export and import. Your stat profiles are not part of it.")
     y = y - 40
     sc:SetContentHeight(-y)
     return v
@@ -895,29 +891,17 @@ end
 local function Create()
     frame = W.Window("DestrozaStatWeightsFrame", WIDTH, HEIGHT, ns.TITLE, "windowPos")
     local head = frame.head
-    -- Version, small and dim, right after the title
-    frame.version = W.Text(head, 10, C.muted)
-    frame.version:SetPoint("LEFT", frame.title, "RIGHT", 8, -1)
+    -- Version, small and dim, left of the close button
+    frame.version = W.Text(head, 10, C.muted, "RIGHT")
+    frame.version:SetPoint("RIGHT", frame.close, "LEFT", -8, 0)
     frame.version:SetText("v" .. (((C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata)(ADDON_NAME, "Version") or "?"))
-
-    frame.gear = W.IconButton(head, 20, "Interface\\Buttons\\UI-OptionsButton", function()
-        mode = (mode == "display") and "profile" or "display"
-        Window.Refresh()
-    end)
-    frame.gear:SetPoint("RIGHT", frame.close, "LEFT", -6, 0)
-    W.Tooltip(frame.gear, "Settings", "Arrows, tooltip, rules and the minimap button. Click again to go back to the profiles.")
     frame.who = W.Text(head, 11, C.dim, "RIGHT")
-    frame.who:SetPoint("RIGHT", frame.gear, "LEFT", -10, 0)
+    frame.who:SetPoint("RIGHT", frame.version, "LEFT", -14, 0)
 
     -- tabs: the window shows one page at a time
-    frame.tabs = {}
-    local prevTab
-    for _, t in ipairs({ { "weights", "Stat Weights" }, { "ah", "AH Upgrades" } }) do
-        local tab = W.Button(head, t[2], 100, 22, function() Window.ShowPage(t[1]) end)
-        if prevTab then tab:SetPoint("LEFT", prevTab, "RIGHT", 4, 0)
-        else tab:SetPoint("LEFT", frame.version, "RIGHT", 14, 1) end
-        frame.tabs[t[1]] = tab
-        prevTab = tab
+    for _, t in ipairs({ { "weights", "Stat Weights" }, { "ah", "AH Upgrades" },
+                         { "settings", "Settings" }, { "profiles", "Profiles" } }) do
+        frame:AddTab(t[1], t[2], function() Window.ShowPage(t[1]) end)
     end
 
     weightsPage = CreateFrame("Frame", nil, frame.body)
@@ -926,6 +910,11 @@ local function Create()
     ahPage:SetAllPoints(frame.body)
     ahPage:Hide()
     if ns.AH and ns.AH.Build then ns.AH.Build(ahPage):Show() end
+    -- Profiles tab: account-wide profiles of the settings (not the stat profiles)
+    profilesPage = CreateFrame("Frame", nil, frame.body)
+    profilesPage:SetAllPoints(frame.body)
+    profilesPage:Hide()
+    if _G.DestrozaProfiles and DestrozaProfiles.Embed then DestrozaProfiles.Embed(profilesPage, "statweights") end
 
     -- left: profiles
     local left = CreateFrame("Frame", nil, weightsPage, "BackdropTemplate")
@@ -972,19 +961,18 @@ local function Create()
 end
 
 local function PaintTabs()
-    for key, tab in pairs(frame.tabs) do
-        tab.primary = (key == page)
-        tab:Paint()
-    end
-    weightsPage:SetShown(page == "weights")
+    frame:PaintTabs(page)
+    frame:PaintTitle()
+    weightsPage:SetShown(page == "weights" or page == "settings")
     ahPage:SetShown(page == "ah")
-    frame.gear:SetShown(page == "weights")
+    profilesPage:SetShown(page == "profiles")
 end
 
 function Window.ShowPage(p)
     if InCombatLockdown() and not frame then ns.Print("Not possible in combat.") return end
     if not frame then Create() end
     page = p
+    if p == "settings" then mode = "display" elseif p == "weights" then mode = "profile" end
     W.CloseMenu()
     if scalePop then scalePop:Hide() end
     frame:Show()
@@ -1003,10 +991,8 @@ function Window.Refresh()
     PaintTabs()
     local _, cls = UnitClass("player")
     frame.who:SetText((UnitName("player") or "") .. " · " .. ns.ClassColored(cls) .. " " .. (UnitLevel("player") or ""))
-    frame.mark:SetVertexColor(ns.Accent())
-    -- the gear lights up in the accent color while the settings are open
-    frame.gear.primary = (mode == "display")
-    frame.gear:Paint()
+    -- a click in the stat list while Settings is open goes back to Stat Weights
+    if page == "settings" and mode == "profile" then page = "weights"; PaintTabs() end
     BuildList()
     profileView:SetShown(mode == "profile")
     displayView:SetShown(mode == "display")
