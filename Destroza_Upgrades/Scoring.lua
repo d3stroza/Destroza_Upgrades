@@ -12,6 +12,18 @@
 
 local _, ns = ...
 
+-- Flat Health / Mana count as Stamina / Intellect. 1 Stamina = 15 Health and
+-- 1 Intellect = 15 Mana, and Blessing of Kings adds 10 % to every attribute
+-- (flat Health and Mana it does not touch) - so one attribute point is worth
+-- 15 x 1.1 = 16.5 of them. Kings is counted always.
+ns.HP_PER_STA = 15 * 1.1
+ns.MANA_PER_INT = 15 * 1.1
+function ns.HealthManaToStats(stats)
+    if stats._health then stats.Stamina = (stats.Stamina or 0) + stats._health / ns.HP_PER_STA end
+    if stats._mana then stats.Intellect = (stats.Intellect or 0) + stats._mana / ns.MANA_PER_INT end
+    stats._health, stats._mana = nil, nil
+end
+
 local NUM = "([%d,]*%.?%d+)"
 local function P(s) return (s:gsub("#", function() return NUM end)) end
 
@@ -473,10 +485,9 @@ function ns.Parse(itemString)
     local typeFlag = TypeFlag(classID, subclassID, equipLoc)
     local dps = (stats._dps or 0) + (stats._dpsAdd or 0)
     local speed = stats._speed
-    -- enchant leftovers: Health as Stamina (10 each), Mana as Intellect (15
-    -- each), flat weapon damage as DPS (damage / speed)
-    if stats._health then stats.Stamina = (stats.Stamina or 0) + stats._health / 10 end
-    if stats._mana then stats.Intellect = (stats.Intellect or 0) + stats._mana / 15 end
+    -- enchant leftovers: Health as Stamina, Mana as Intellect (see
+    -- ns.HP_PER_STA), flat weapon damage as DPS (damage / speed)
+    ns.HealthManaToStats(stats)
     if stats._wdmg and speed and speed > 0 then dps = dps + stats._wdmg / speed end
     stats._dps, stats._dpsAdd, stats._speed = nil, nil, nil
     stats._health, stats._mana, stats._wdmg = nil, nil, nil

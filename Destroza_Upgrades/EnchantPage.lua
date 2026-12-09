@@ -4,8 +4,8 @@
 --   * enchants: Naowh's Enchanting recipes (P.EnchantSlots) and their reagents
 --     (P.RecipeReagents); the arcanums for head and legs come from librams
 --     (Lorekeeper Lydros in Dire Maul, Mathredis Firestar in Burning Steppes);
---   * score: the profile's weights; health counts as stamina (10 : 1), mana as
---     intellect (15 : 1), weapon damage as the weapon's DPS. An enchant whose
+--   * score: the profile's weights; health counts as stamina and mana as
+--     intellect at 16.5 : 1 (15 per point, +10 % Blessing of Kings), weapon damage as the weapon's DPS. An enchant whose
 --     stats the profile does not weight shows "?";
 --   * prices: Naowh's AH market price; what your characters hold (bags, bank,
 --     mail, via Syndicator) is not bought again; soulbound parts you must loot.
@@ -165,9 +165,7 @@ local function ArcanumStats(a)
     end
     local stats = {}
     for _, l in ipairs(lines) do ns._ParseLine(l, stats) end
-    if stats._health then stats.Stamina = (stats.Stamina or 0) + stats._health / 10 end
-    if stats._mana then stats.Intellect = (stats.Intellect or 0) + stats._mana / 15 end
-    stats._health, stats._mana = nil, nil
+    ns.HealthManaToStats(stats)
     arcStats[a.item] = stats
     return stats
 end

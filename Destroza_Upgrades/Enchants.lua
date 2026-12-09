@@ -162,9 +162,7 @@ local function EnchantStats(spell)
     local stats = {}
     for _, line in ipairs(DescLines(desc)) do ns._ParseLine(line, stats) end
     -- same leftovers as on items: Health as Stamina, Mana as Intellect
-    if stats._health then stats.Stamina = (stats.Stamina or 0) + stats._health / 10 end
-    if stats._mana then stats.Intellect = (stats.Intellect or 0) + stats._mana / 15 end
-    stats._health, stats._mana = nil, nil
+    ns.HealthManaToStats(stats)
     descStats[spell] = stats
     return stats
 end

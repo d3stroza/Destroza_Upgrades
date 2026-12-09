@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.10.1
+- Flat Health and Mana now count as 1 Stamina / 1 Intellect per 16.5 (15 per point, +10 % from Blessing of Kings) instead of 10 Health / 15 Mana. Applies to item scores, enchant scores and the Enchants tab.
+
 ## v2.10.0
 - New tab **Enchants**: your gear slot by slot - item with icon, the enchant it carries and its score - and the enchant you want.
   - Click a slot's enchant to see every enchant for that slot (Naowh's Enchanting recipes, and for head and legs the arcanums from librams), best score for the chosen profile first, with cost and score per gold. Right-click: keep the current enchant.
