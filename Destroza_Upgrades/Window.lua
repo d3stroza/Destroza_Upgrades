@@ -23,8 +23,8 @@ local ROW_H = 24
 local LIST_ROW = 20
 
 local frame, list, right, profileView, displayView
-local page = "weights"          -- "weights" | "ah" | "settings" | "profiles"
-local weightsPage, ahPage, profilesPage
+local page = "weights"          -- "weights" | "ah" | "enchants" | "settings" | "profiles"
+local weightsPage, ahPage, profilesPage, enchantsPage
 local showOther = false
 local mode = "profile"   -- "profile" | "display"
 local quiet = 0          -- >0 while we change data ourselves (no full rebuild)
@@ -899,7 +899,7 @@ local function Create()
     frame.who:SetPoint("RIGHT", frame.version, "LEFT", -14, 0)
 
     -- tabs: the window shows one page at a time
-    for _, t in ipairs({ { "weights", "Stat Weights" }, { "ah", "AH Upgrades" },
+    for _, t in ipairs({ { "weights", "Stat Weights" }, { "ah", "AH Upgrades" }, { "enchants", "Enchants" },
                          { "settings", "Settings" }, { "profiles", "Profiles" } }) do
         frame:AddTab(t[1], t[2], function() Window.ShowPage(t[1]) end)
     end
@@ -910,6 +910,11 @@ local function Create()
     ahPage:SetAllPoints(frame.body)
     ahPage:Hide()
     if ns.AH and ns.AH.Build then ns.AH.Build(ahPage):Show() end
+    -- Enchants tab: your gear, its enchants and the ones you want (EnchantPage.lua)
+    enchantsPage = CreateFrame("Frame", nil, frame.body)
+    enchantsPage:SetAllPoints(frame.body)
+    enchantsPage:Hide()
+    if ns.EnchantPage and ns.EnchantPage.Build then ns.EnchantPage.Build(enchantsPage) end
     -- Profiles tab: account-wide profiles of the settings (not the stat profiles)
     profilesPage = CreateFrame("Frame", nil, frame.body)
     profilesPage:SetAllPoints(frame.body)
@@ -965,6 +970,7 @@ local function PaintTabs()
     frame:PaintTitle()
     weightsPage:SetShown(page == "weights" or page == "settings")
     ahPage:SetShown(page == "ah")
+    enchantsPage:SetShown(page == "enchants")
     profilesPage:SetShown(page == "profiles")
 end
 

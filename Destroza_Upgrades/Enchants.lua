@@ -356,3 +356,24 @@ function ns.HookEnchantDetail()
     end)
     ns.OnChange(function() if detailText and detailText:IsShown() then pcall(PaintDetail) end end)
 end
+
+-------------------------------------------------------------------------------
+--  For the Enchants tab (EnchantPage.lua)
+-------------------------------------------------------------------------------
+ns.EnchantStats = EnchantStats          -- spell -> stats (nil while loading)
+ns.EnchantStatsFor = function(stats, bare) return StatsFor(stats, { bare = bare }) end
+ns.ENCHANT_SLOT_NAME = SLOT_NAME
+
+-- Does this enchanting recipe go on that item (a link)?
+function ns.EnchantFits(spell, link)
+    local data = SlotData(spell)
+    if not (data and link) then return false end
+    local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
+    return classID == data[1] and Bit(data[2], INVTYPE[equipLoc]) and Bit(data[3], subclassID)
+end
+
+-- Every enchanting recipe Naowh knows the gear of.
+function ns.EnchantSpells()
+    local nf = _G.NaowhForever
+    return nf and nf.Professions and nf.Professions.EnchantSlots or NONE
+end

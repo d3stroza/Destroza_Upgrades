@@ -1,5 +1,14 @@
 # Patch notes – Destroza Upgrades
 
+## v2.10.0
+- New tab **Enchants**: your gear slot by slot - item with icon, the enchant it carries and its score - and the enchant you want.
+  - Click a slot's enchant to see every enchant for that slot (Naowh's Enchanting recipes, and for head and legs the arcanums from librams), best score for the chosen profile first, with cost and score per gold. Right-click: keep the current enchant.
+  - Scores use the stat profile picked at the top. Health counts as Stamina (10 : 1), mana as Intellect (15 : 1), weapon damage as the weapon's DPS; an enchant whose stats the profile does not weight shows "?".
+  - "Best for my profile" picks for every slot the enchant with the highest score when it beats the one you have.
+  - Costs at Naowh's AH price. Arcanums: Lorekeeper Lydros (Dire Maul: libram, Pristine Black Diamond, Large Brilliant Shards and a soulbound part) and Mathredis Firestar (Burning Steppes: libram, Black Diamond, materials and 30 gold). Lesser arcanums are bought on the AH when that is cheaper than the turn-in; Lung Juice Cocktail and Gizzard Gum are priced by their Blasted Lands mats.
+  - Materials list: what all picked enchants need, what your characters hold (bags, bank, mail via Syndicator), what is left to buy, what you have to loot yourself (soulbound), and where to turn in librams. "Shopping List" puts the missing parts on Naowh's Shopping List.
+  - Mini view: the picked enchants as a checklist (done once the new enchant is on the item) with their materials; a maximize button opens the big window again. Opening the mini view closes the big window.
+
 ## v2.9.0
 - New title bar like Destroza QoL and Crafts: "Destroza Upgrades", text tabs with an accent line, version and x at the right.
 - Tabs: **Stat Weights | AH Upgrades | Settings | Profiles**. Settings replaces the gear button; Profiles holds the account-wide settings profiles (the "Settings profiles" button is gone).

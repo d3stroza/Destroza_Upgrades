@@ -1,6 +1,6 @@
 # Destroza Upgrades
 
-Pawn-style stat weights for **WoW Forever**: item scores, upgrade arrows (bags, bank, quests, vendors, loot and loot rolls incl. EllesmereUI) and cheap upgrades from the Auction House. Ready-made profiles for every class, including PvP.
+Pawn-style stat weights for **WoW Forever**: item scores, upgrade arrows (bags, bank, quests, vendors, loot and loot rolls incl. EllesmereUI) cheap upgrades from the Auction House and an Enchants tab (your enchants, the best ones for your profile, their materials and a mini checklist). Ready-made profiles for every class, including PvP.
 
 **Optional:** EllesmereUI, NaowhForever / NaowhForever_QoL (AH prices), AtlasLootClassic, Baganator.
 
