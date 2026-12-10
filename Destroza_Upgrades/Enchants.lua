@@ -111,8 +111,18 @@ local function DescLines(desc)
 
     n = d:match("(%d+) additional points? of damage") or d:match("(%d+) additional damage")
         or d:match("weapon damage by (%d+)")
+    -- "... to Beasts", "... against Elementals": only against one kind - not rated
+    if n and (d:find("against", 1, true) or d:find("damage to %a+s%.")) then n = nil end
     if n then Add("+" .. n .. " Weapon Damage") end
 
+    -- "healing by up to 11 and spell damage by up to 4", "add up to 55 points of
+    -- healing to healing spells and up to 19 points of damage"
+    local h2, s2 = d:match("healing[%a ]- by up to (%d+) and[%a ]- damage[%a ]- by up to (%d+)")
+    if not h2 then h2, s2 = d:match("up to (%d+) points of healing[%a ]- and up to (%d+) points of damage") end
+    if h2 then
+        Add("+" .. h2 .. " Healing Spells and +" .. s2 .. " Damage Spells")
+        return out
+    end
     local healing = d:match("healing[%a ]- by up to (%d+)")
     local spell = d:match("spell damage[%a ]- by up to (%d+)") or d:match("damage and healing[%a ]- by up to (%d+)")
     if spell then Add("+" .. spell .. " Spell Damage")
@@ -144,6 +154,45 @@ local function DescLines(desc)
     end
     n = not got["ranged attack power"] and d:match("%+(%d+) ranged attack power")
     if n then Add("Equip: +" .. n .. " Ranged Attack Power."); got["ranged attack power"] = true end
+    -- older wordings: "increases the wearer's Agility by 3", "the Stamina of the
+    -- wearer by 2", "add 5 to Intellect", "add 9 to intellect and 5 to spirit",
+    -- "defense skill of the wearer is increased by 3", "add 65 Spell Power"
+    for key, stat in pairs(PRIMARY) do
+        if not got[key] then
+            n = d:match("wearer's " .. key .. " by (%d+)") or d:match("bearer's " .. key .. " by (%d+)")
+                or d:match(key .. " of the wearer by (%d+)") or d:match(key .. " of the bearer by (%d+)")
+                or d:match("add (%d+) to " .. key .. "%f[%A]") or d:match("and (%d+) to " .. key .. "%f[%A]")
+                or d:match(key .. " skill[%a ]- by (%d+)") or d:match(key .. " skill of the wearer is increased by (%d+)")
+            if n then Add("+" .. n .. " " .. stat); got[key] = true end
+        end
+    end
+    if not got.armor then
+        n = d:match("its armor by (%d+)") or d:match("increase armor by (%d+)")
+        if n then Add("+" .. n .. " Armor"); got.armor = true end
+    end
+    n = d:match("resistance to all schools of magic by (%d+)")
+    if n then Add("+" .. n .. " All Resistances") end
+    for _, sc in ipairs(SCHOOLS) do
+        n = d:match("resistance to " .. sc .. " by (%d+)")
+        if n then Add("+" .. n .. " " .. Cap(sc) .. " Resistance") end
+        n = d:match(sc .. " damage by up to (%d+)")
+        if n then Add("Equip: Increases damage done by " .. Cap(sc) .. " spells and effects by up to " .. n .. ".") end
+    end
+    n = d:match("holy damage by up to (%d+)")
+    if n then Add("Equip: Increases damage done by Holy spells and effects by up to " .. n .. ".") end
+    n = d:match("frost damage when casting frost spells")
+        and d:match("up to (%d+) additional frost damage")
+    if n then Add("Equip: Increases damage done by Frost spells and effects by up to " .. n .. ".") end
+    n = d:match("add (%d+) to spell power") or d:match("add (%d+) spell power") or d:match("add up to (%d+) damage to spells")
+    if n then Add("+" .. n .. " Spell Damage") end
+    n = d:match("do %+(%d+) damage")
+    if n and not d:find("against", 1, true) and not d:find(" to %a+s%.") then Add("+" .. n .. " Weapon Damage") end
+    n = d:match("(%d+)%% chance to dodge")
+    if n then Add("Equip: Increases your chance to dodge an attack by " .. n .. "%.") end
+    n = d:match("(%d+)%% critical strike chance")
+    if n then Add("Equip: Improves your chance to get a critical strike by " .. n .. "%.") end
+    n = d:match("%+(%d+)%% attack and casting speed")
+    if n then Add("Equip: Increases your attack speed by " .. n .. "%.") end
     -- "give +3 Stamina", "+30 Armor", "+5 Defense" (shield, bracer, cloak ...)
     for key, stat in pairs(PRIMARY) do
         if not got[key] then
