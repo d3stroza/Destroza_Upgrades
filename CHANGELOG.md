@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.10.2
+- Fixed: enchants worded "+3 Stamina", "+30 Armor", "+2% chance to block" ... (shield and other enchants) had no score ("?"). The Enchants tab and enchant recipe arrows now rate them.
+
 ## v2.10.1
 - Flat Health and Mana now count as 1 Stamina / 1 Intellect per 16.5 (15 per point, +10 % from Blessing of Kings) instead of 10 Health / 15 Mana. Applies to item scores, enchant scores and the Enchants tab.
 

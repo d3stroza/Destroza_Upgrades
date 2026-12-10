@@ -73,8 +73,12 @@ local function Cap(s) return (s:gsub("^%l", string.upper)) end
 -- English description -> item-tooltip style lines the normal parser knows.
 local function DescLines(desc)
     local d = desc:lower()
-    local out = {}
-    local function Add(line) out[#out + 1] = line end
+    local out, seen, got = {}, {}, {}
+    local function Add(line)
+        if seen[line] then return end
+        seen[line] = true
+        out[#out + 1] = line
+    end
     -- chance-on-hit and temporary effects (Crusader, Fiery, ...) have no
     -- stat value: not rated
     if d:find("often") or d:find("occasionally") or d:find("for %d+ sec") or d:find("chance on")
@@ -90,7 +94,7 @@ local function DescLines(desc)
         if n then Add("+" .. n .. " " .. Cap(sc) .. " Resistance") end
     end
     n = d:match("(%d+) additional armor") or d:match("armor value by (%d+)")
-    if n then Add("+" .. n .. " Armor") end
+    if n then Add("+" .. n .. " Armor"); got.armor = true end
 
     local mp5 = d:match("(%d+) mana every 5") or d:match("(%d+) mana per 5")
     local hp5 = d:match("(%d+) health every 5") or d:match("(%d+) health per 5")
@@ -132,8 +136,35 @@ local function DescLines(desc)
         name = name:gsub("^your ", ""):gsub("^the ", ""):gsub("^its wearer's ", "")
         if name == "ranged attack power" then
             Add("Equip: +" .. num .. " Ranged Attack Power.")
+            got["ranged attack power"] = true
         elseif PRIMARY[name] then
             Add("+" .. num .. " " .. PRIMARY[name])
+            got[name] = true
+        end
+    end
+    n = not got["ranged attack power"] and d:match("%+(%d+) ranged attack power")
+    if n then Add("Equip: +" .. n .. " Ranged Attack Power."); got["ranged attack power"] = true end
+    -- "give +3 Stamina", "+30 Armor", "+5 Defense" (shield, bracer, cloak ...)
+    for key, stat in pairs(PRIMARY) do
+        if not got[key] then
+            n = d:match("%+(%d+) " .. key .. "%f[%A]") or d:match("give (%d+) " .. key .. "%f[%A]")
+            if n and not (key == "attack power" and d:find("ranged attack power", 1, true)) then
+                Add("+" .. n .. " " .. stat)
+            end
+        end
+    end
+    -- "+2% block", "+1% critical strike", "+1% dodge", "+1% hit"
+    for num, what in d:gmatch("%+(%d+)%% ([%a ]+)") do
+        if what:find("^block") or what:find("^chance to block") then
+            Add("Equip: Increases your chance to block attacks with a shield by " .. num .. "%.")
+        elseif what:find("^dodge") then
+            Add("Equip: Increases your chance to dodge an attack by " .. num .. "%.")
+        elseif what:find("^parry") then
+            Add("Equip: Increases your chance to parry an attack by " .. num .. "%.")
+        elseif what:find("^critical") or what:find("^crit") then
+            Add("Equip: Improves your chance to get a critical strike by " .. num .. "%.")
+        elseif what:find("^hit") or what:find("^to hit") then
+            Add("Equip: Improves your chance to hit by " .. num .. "%.")
         end
     end
     return out
