@@ -170,6 +170,35 @@ local function DescLines(desc)
     return out
 end
 
+-- /dupgrades enchantdump: every enchant's name, text and what we read from it,
+-- into the SavedVariables (DestrozaStatWeightsDB.enchantDump) - written on
+-- /reload or logout. Used to check which wordings are not rated yet.
+function ns.DumpEnchants()
+    local nf = _G.NaowhForever
+    local slots = nf and nf.Professions and nf.Professions.EnchantSlots
+    if not slots then ns.Print("Naowh's enchant list is not loaded.") return end
+    DestrozaStatWeightsDB.enchantDump = {}
+    local out, total, waiting = DestrozaStatWeightsDB.enchantDump, 0, 0
+    local function Store(spell)
+        local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spell) or (GetSpellInfo and GetSpellInfo(spell))
+        local desc = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spell)
+        if (not desc or desc == "") and GetSpellDescription then desc = GetSpellDescription(spell) end
+        if not desc or desc == "" then return false end
+        out[spell] = { name = name, desc = desc, read = table.concat(DescLines(desc), " | ") }
+        return true
+    end
+    for spell in pairs(slots) do
+        total = total + 1
+        if not Store(spell) then
+            waiting = waiting + 1
+            pcall(function()
+                Spell:CreateFromSpellID(spell):ContinueOnSpellLoad(function() Store(spell) end)
+            end)
+        end
+    end
+    ns.Print(("Enchant dump: %d enchants, %d still loading. Wait a few seconds, then /reload."):format(total, waiting))
+end
+
 local descStats = {}      -- spell -> stats table (may be empty: not rated)
 local loadAsked = {}
 
