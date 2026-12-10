@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.10.4
+- Enchants tab: practical enchants (run and mount speed, gathering and fishing skill, stealth, Lotus Claw) show "Utility" instead of "?". Proc and threat enchants stay unrated ("?").
+
 ## v2.10.3
 - Enchants: checked against every enchant text in WoW Forever. 59 more enchants are rated now - older wordings ("increases the wearer's Agility by 3", "the Stamina of the wearer by 2", "add 5 to Intellect", "resistance to fire by 10", "add 65 Spell Power", "do +9 damage", "1% chance to dodge", "1% critical strike chance", "+1% attack speed"), school spell power on gloves, Winter's Might, and healing enchants with their spell damage part.
 - Beastslayer and Elemental Slayer no longer count as plain weapon damage (they only work against one kind of enemy).

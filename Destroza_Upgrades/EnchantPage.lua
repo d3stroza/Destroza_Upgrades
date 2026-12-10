@@ -189,7 +189,10 @@ end
 local function ChoiceScore(e, bare)
     local stats = ChoiceStats(e, bare)
     if not stats then return nil end
-    if not next(stats) then return "?" end
+    if not next(stats) then
+        if e.kind ~= "arc" and ns.EnchantIsUtility and ns.EnchantIsUtility(e.id) then return "utility" end
+        return "?"
+    end
     local s = ns.ScoreStats(Profile(), stats)
     if not s then return "?" end
     if s == 0 then
@@ -421,6 +424,7 @@ local picker
 
 local function Fmt(v)
     if v == "?" then return "|cff6b6b70?|r" end
+    if v == "utility" then return "|cff6b6b70Utility|r" end
     if not v then return "|cff6b6b70...|r" end
     return ns.FormatNumber and ns.FormatNumber(v) or ("%.1f"):format(v)
 end

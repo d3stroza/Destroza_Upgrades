@@ -468,6 +468,20 @@ end
 --  For the Enchants tab (EnchantPage.lua)
 -------------------------------------------------------------------------------
 ns.EnchantStats = EnchantStats          -- spell -> stats (nil while loading)
+
+-- Practical enchants with nothing to rate: run or mount speed, gathering and
+-- fishing skill, stealth, Lotus Claw. The Enchants tab shows "Utility" for
+-- them instead of "?".
+function ns.EnchantIsUtility(spell)
+    local desc = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spell)
+    if (not desc or desc == "") and GetSpellDescription then desc = GetSpellDescription(spell) end
+    if not desc or desc == "" then return false end
+    local d = desc:lower()
+    return d:find("movement speed", 1, true) or d:find("while mounted", 1, true)
+        or d:find("herbalism skill", 1, true) or d:find("mining skill", 1, true)
+        or d:find("skinning skill", 1, true) or d:find("fishing skill", 1, true)
+        or d:find("stealth", 1, true) or d:find("to acquire", 1, true) or false
+end
 ns.EnchantStatsFor = function(stats, bare) return StatsFor(stats, { bare = bare }) end
 ns.ENCHANT_SLOT_NAME = SLOT_NAME
 
