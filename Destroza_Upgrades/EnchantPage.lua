@@ -901,16 +901,12 @@ function E.BuildMini()
     W.Backdrop(f, W.C.bg, W.C.border)
     f.title = W.Text(f, 12)
     f.title:SetPoint("TOPLEFT", 10, -8)
-    local close = CreateFrame("Button", nil, f)
-    close:SetSize(18, 18); close:SetPoint("TOPRIGHT", -4, -4)
-    close.t = W.Text(close, 13); close.t:SetPoint("CENTER"); close.t:SetText("x"); close.t:SetTextColor(1, 1, 1, 0.6)
-    close:SetScript("OnClick", function() f:Hide() end)
+    local close = W.WinButton(f, "close", 20, nil, nil, function() f:Hide() end)
+    close:SetPoint("TOPRIGHT", -4, -4)
     -- maximize: back to the big window, the mini view closes
-    local max = CreateFrame("Button", nil, f)
-    max:SetSize(18, 18); max:SetPoint("RIGHT", close, "LEFT", -2, 0)
-    max.t = W.Text(max, 12); max.t:SetPoint("CENTER"); max.t:SetText("[ ]"); max.t:SetTextColor(1, 1, 1, 0.6)
-    max:SetScript("OnClick", function() f:Hide(); if ns.Window and ns.Window.ShowPage then ns.Window.ShowPage("enchants") end end)
-    W.Tooltip(max, "Maximize", "Opens the big window on the Enchants tab and closes the mini view.")
+    local max = W.WinButton(f, "max", 20, "Maximize", "Opens the big window on the Enchants tab and closes the mini view.",
+        function() f:Hide(); if ns.Window and ns.Window.ShowPage then ns.Window.ShowPage("enchants") end end)
+    max:SetPoint("RIGHT", close, "LEFT", -2, 0)
     f.lines = {}
     f:SetScript("OnHide", function() if not (page and page:IsVisible()) then Listen(false) end end)
     local pos = CDB().enchantMiniPos

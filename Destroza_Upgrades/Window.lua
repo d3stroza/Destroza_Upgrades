@@ -892,6 +892,13 @@ local function Create()
     frame = W.Window("DestrozaStatWeightsFrame", WIDTH, HEIGHT, ns.TITLE, "windowPos")
     local head = frame.head
     -- Version, small and dim, left of the close button
+    -- restore down (two squares): the Enchants tab's mini view instead of the window
+    frame.restore = W.WinButton(head, "restore", 24, "Restore Down",
+        "Opens the Enchants checklist and closes this window.", function()
+            if ns.EnchantPage and ns.EnchantPage.ShowMini then ns.EnchantPage.ShowMini() end
+        end)
+    frame.restore:SetPoint("RIGHT", frame.close, "LEFT", -2, 0)
+    frame.restore:Hide()
     frame.version = W.Text(head, 10, C.muted, "RIGHT")
     frame.version:SetPoint("RIGHT", frame.close, "LEFT", -8, 0)
     frame.version:SetText("v" .. (((C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata)(ADDON_NAME, "Version") or "?"))
@@ -967,6 +974,11 @@ end
 
 local function PaintTabs()
     frame:PaintTabs(page)
+    -- only the Enchants tab has a mini view
+    local has = page == "enchants"
+    frame.restore:SetShown(has)
+    frame.version:ClearAllPoints()
+    frame.version:SetPoint("RIGHT", has and frame.restore or frame.close, "LEFT", -8, 0)
     frame:PaintTitle()
     weightsPage:SetShown(page == "weights" or page == "settings")
     ahPage:SetShown(page == "ah")

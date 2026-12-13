@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.11.0
+- Window buttons in Windows style, drawn as icons: X closes (red on hover), one square = Maximize (Enchants checklist), two squares = Restore Down (big window, Enchants tab: opens the checklist and closes the window).
+
 ## v2.10.4
 - Enchants tab: practical enchants (run and mount speed, gathering and fishing skill, stealth, Lotus Claw) show "Utility" instead of "?". Proc and threat enchants stay unrated ("?").
 

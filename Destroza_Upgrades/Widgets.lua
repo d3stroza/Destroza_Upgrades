@@ -588,16 +588,8 @@ function W.Window(name, width, height, title, posKey)
     line:SetPoint("TOPRIGHT", -1, -38)
     line:SetHeight(1)
 
-    local close = CreateFrame("Button", nil, head)
-    close:SetSize(24, 24)
+    local close = W.WinButton(head, "close", 24, nil, nil, function() f:Hide() end)
     close:SetPoint("TOPRIGHT", -6, -6)
-    close.text = W.Text(close, 16)
-    close.text:SetPoint("CENTER")
-    close.text:SetText("x")
-    close.text:SetTextColor(1, 1, 1, 0.6)
-    close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1, 1) end)
-    close:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 1, 1, 0.6) end)
-    close:SetScript("OnClick", function() f:Hide() end)
     f.close = close
 
     -- text tabs with an accent line under the open one
@@ -727,4 +719,75 @@ function W.Money(copper)
         return ("%d|cffc7c7cfs|r"):format(s)
     end
     return ("%d|cffeda55fc|r"):format(c)
+end
+
+-- Windows-style title buttons, drawn from lines (no font glyphs):
+--   "close"   = X  (hover: red background, like Windows)
+--   "max"     = one square: open the big window (from a mini view)
+--   "restore" = two overlapping squares: make it smaller (big window -> mini view)
+function W.WinButton(parent, kind, size, tipTitle, tipText, onClick)
+    size = size or 20
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(1, 1, 1, 0)
+    b.parts = {}
+    local function Line(x1, y1, x2, y2)
+        -- horizontal or vertical 1px line, from the centre; y up
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(1, 1, 1, 1)
+        if y1 == y2 then
+            t:SetSize(math.abs(x2 - x1), 1)
+            t:SetPoint("CENTER", b, "CENTER", (x1 + x2) / 2, y1)
+        else
+            t:SetSize(1, math.abs(y2 - y1))
+            t:SetPoint("CENTER", b, "CENTER", x1, (y1 + y2) / 2)
+        end
+        b.parts[#b.parts + 1] = t
+        return t
+    end
+    local s = math.floor(size * 0.24 + 0.5)        -- half the square's side
+    if kind == "max" then
+        Line(-s, s, s, s); Line(-s, -s, s, -s)
+        Line(-s, -s, -s, s); Line(s, -s, s, s)
+        Line(-s, s - 1, s, s - 1)                   -- the title bar of the window
+    elseif kind == "restore" then
+        local o = math.max(2, math.floor(s * 0.45))
+        -- front window, bottom left
+        Line(-s, s - o, s - o, s - o); Line(-s, -s, s - o, -s)
+        Line(-s, -s, -s, s - o); Line(s - o, -s, s - o, s - o)
+        -- back window, top right: only the edges you see
+        Line(-s + o, s, s, s); Line(s, s, s, -s + o)
+        Line(-s + o, s, -s + o, s - o); Line(s - o, -s + o, s, -s + o)
+    else -- close: two diagonal lines
+        for _, rot in ipairs({ math.pi / 4, -math.pi / 4 }) do
+            local t = b:CreateTexture(nil, "ARTWORK")
+            t:SetColorTexture(1, 1, 1, 1)
+            t:SetSize(math.floor(size * 0.62), 1.2)
+            t:SetPoint("CENTER")
+            t:SetRotation(rot)
+            b.parts[#b.parts + 1] = t
+        end
+    end
+    local function Tint(a) for _, t in ipairs(b.parts) do t:SetVertexColor(1, 1, 1, a) end end
+    Tint(0.6)
+    b:SetScript("OnEnter", function(self)
+        Tint(1)
+        if kind == "close" then self.bg:SetColorTexture(0.78, 0.16, 0.16, 0.9)
+        else self.bg:SetColorTexture(1, 1, 1, 0.12) end
+        if tipTitle then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(tipTitle, 1, 1, 1)
+            if tipText then GameTooltip:AddLine(tipText, 0.85, 0.85, 0.85, true) end
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(self)
+        Tint(0.6)
+        self.bg:SetColorTexture(1, 1, 1, 0)
+        GameTooltip:Hide()
+    end)
+    if onClick then b:SetScript("OnClick", onClick) end
+    return b
 end
