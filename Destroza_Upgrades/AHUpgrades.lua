@@ -173,6 +173,7 @@ local function Judge(pid, itemString, meta)
         price = meta.price, sell = meta.sell or 0, eff = eff, gain = gain, score = score,
         value = gain / math.max(eff, 100) * 10000,   -- score per gold (at least 1 silver counted)
         live = meta.live, slot = EQUIPLOC_SLOT[info.equipLoc], equipLoc = info.equipLoc,
+        typeFlag = info.typeFlag,
     }
 end
 
@@ -748,6 +749,31 @@ local function OfferRow(parent, i)
     return r
 end
 
+-- Weapon Skill profiles: the weapon slots show the best 2 of every weapon
+-- type (you level one weapon type at a time), with the type in front.
+local WEAPON_SLOT = { MAINHAND = true, OFFHAND = true, RANGED = true }
+local PER_TYPE = 2
+local TYPE_NAME = {
+    IsAxe = "Axe", Is2HAxe = "2H Axe", IsMace = "Mace", Is2HMace = "2H Mace", IsSword = "Sword",
+    Is2HSword = "2H Sword", IsDagger = "Dagger", IsFist = "Fist", IsPolearm = "Polearm", IsStaff = "Staff",
+    IsBow = "Bow", IsGun = "Gun", IsCrossbow = "Crossbow", IsThrown = "Thrown", IsWand = "Wand",
+}
+local function WeaponSkillProfile()
+    local p = AH.ProfileId and ns.GetProfile(AH.ProfileId())
+    if not p then return false end
+    local ex = p.example and p.example.name
+    return (ex and ns.OFF_EXAMPLES and ns.OFF_EXAMPLES[ex]) or (p.name or ""):find("Weapon Skill") ~= nil
+end
+local function ByWeaponType(list)
+    local count, out = {}, {}
+    for _, o in ipairs(list) do
+        local t = o.typeFlag or "?"
+        count[t] = (count[t] or 0) + 1
+        if count[t] <= PER_TYPE then out[#out + 1] = o end
+    end
+    return out
+end
+
 local function SortOffers(list)
     local key = ns.Settings().ahSort or "value"
     local out = {}
@@ -1005,6 +1031,8 @@ function Render(light)
     -- offers of the selected slot
     if not (selected and state.offers[selected]) then selected = ranked[1] and ranked[1].slot or selected end
     local list = SortOffers(selected and state.offers[selected])
+    local byType = WEAPON_SLOT[selected] and WeaponSkillProfile()
+    if byType then list = ByWeaponType(list) end
     if suffixFilter then
         local kept = {}
         local tail = " " .. suffixFilter
@@ -1015,6 +1043,7 @@ function Render(light)
     end
     frame.offerTitle:SetText((SLOT_NAME[selected] or "Slot") .. " · Offers" ..
         (#list > 0 and ("  |cff9d9d9d(" .. #list .. ")|r") or "") ..
+        (byType and ("  |cff8cd9ffbest " .. PER_TYPE .. " per weapon type|r") or "") ..
         (suffixFilter and ("  |cffffd200" .. suffixFilter .. "|r |cff9d9d9d(click it again to show all)|r") or ""))
     local sc = frame.offers
     for i, o in ipairs(list) do
@@ -1024,7 +1053,9 @@ function Render(light)
         r:SetPoint("TOPLEFT", sc.child, "TOPLEFT", 0, -(i - 1) * 19)
         r:SetPoint("RIGHT", sc.child, "RIGHT", -6, 0)
         r.icon:SetTexture(o.tex)
-        r.cells.name:SetText(Quality(o.quality) .. o.name .. "|r" .. (o.live and " |cff9d9d9d*|r" or ""))
+        local typeTag = byType and o.typeFlag and TYPE_NAME[o.typeFlag]
+        r.cells.name:SetText((typeTag and ("|cff8cd9ff" .. typeTag .. "|r  ") or "")
+            .. Quality(o.quality) .. o.name .. "|r" .. (o.live and " |cff9d9d9d*|r" or ""))
         r.cells.price:SetText(W.Money(o.price))
         r.cells.sell:SetText(o.sell > 0 and W.Money(o.sell) or "|cff6b6b70-|r")
         r.cells.eff:SetText(o.eff == 0 and "|cff40d080free|r" or W.Money(o.eff))

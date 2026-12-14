@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.13.0
+- AH Upgrades with a Weapon Skill profile: the Main Hand, Off Hand and Ranged offers show the best 2 weapons of every weapon type, with the type in front ("Dagger", "Sword", "2H Axe", ...), so you find the fastest cheap weapon for the skill you are leveling. Other profiles keep the full list.
+
 ## v2.12.1
 - Weapon Skill profiles: fast weapons first - more hits, more chances for a skill-up. Weapon speed counts far more than Intellect (-20 per second of speed: a 1.5 weapon beats a 2.8 one by 26 points), Intellect only decides between equally fast weapons. Every weapon type has a base of 100 so weapon scores and gains stay normal. Profiles you have not edited are updated.
 
