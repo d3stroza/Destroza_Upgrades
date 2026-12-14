@@ -427,11 +427,25 @@ local function PaintDetail()
     local d = win and win.detail
     if not (P and d and d.profit) then return end
     if not detailText then
-        detailText = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        -- a small panel of its own under Naowh's window: inside the detail pane
+        -- it covered the reagents of recipes with many of them
+        local panel = CreateFrame("Frame", nil, win, "BackdropTemplate")
+        panel:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 0, -2)
+        panel:SetPoint("TOPRIGHT", win, "BOTTOMRIGHT", 0, -2)
+        panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        panel:SetBackdropColor(0.06, 0.06, 0.07, 0.92)
+        panel:SetBackdropBorderColor(0, 0, 0, 1)
+        detailText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         detailText:SetJustifyH("LEFT")
-        detailText:SetPoint("BOTTOMLEFT", d.profit, "TOPLEFT", 0, 10)
-        detailText:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+        detailText:SetPoint("TOPLEFT", 10, -7)
+        detailText:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
         detailText:SetSpacing(2)
+        detailText.panel = panel
+        hooksecurefunc(detailText, "Show", function(self) self.panel:Show() end)
+        hooksecurefunc(detailText, "Hide", function(self) self.panel:Hide() end)
+        hooksecurefunc(detailText, "SetText", function(self)
+            self.panel:SetHeight(math.ceil(self:GetStringHeight()) + 14)
+        end)
     end
     local s = ns.Settings()
     local ok, info = pcall(P.Recipes.SelectedInfo)
@@ -444,7 +458,7 @@ local function PaintDetail()
     local lines = { "|cff9a9a9eStat Weights vs. current enchant|r" }
     if not rows then
         lines[2] = "|cff6b6b70Loading ...|r"
-        C_Timer.After(0.5, function() if detailText:IsShown() then PaintDetail() end end)
+        C_Timer.After(1, function() if detailText:IsShown() then PaintDetail() end end)
     elseif rows.noTarget then
         lines[2] = "|cff6b6b70None of your equipped items takes this enchant.|r"
     elseif rows.unrated then

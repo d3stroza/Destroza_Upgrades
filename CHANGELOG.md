@@ -1,5 +1,9 @@
 # Patch notes – Destroza Upgrades
 
+## v2.14.0
+- Naowh Professions: the "Stat Weights vs. current enchant" lines now sit in a small panel of their own under Naowh's window - inside the detail pane they covered the reagents of recipes with many of them.
+- New /dupgrades trace: for 10 seconds counts what makes Naowh's profession window draw itself again and who asks the game for item data, then prints the top callers (to find the remaining flicker).
+
 ## v2.13.2
 - AH Upgrades with a Weapon Skill profile: the weapon slots now offer every weapon type you can wield, not only weapons better than the one in your hand (a 2H Axe is slower than your dagger, but you may want to level Two-Handed Axes). One weapon per type - the best by your sort - with the type in front.
 

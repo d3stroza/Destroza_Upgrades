@@ -275,3 +275,82 @@ end
 
 -- Both load before us (OptionalDeps).
 TryAll()
+
+-------------------------------------------------------------------------------
+-- /dupgrades trace: 10 seconds of what makes Naowh's profession window draw
+-- itself again, and who asks the game for item data. Prints the top callers
+-- and keeps them in DestrozaStatWeightsDB.renderTrace.
+-------------------------------------------------------------------------------
+local function Caller(stack)
+    -- first line of the stack that is not this file and not Blizzard's
+    for line in (stack or ""):gmatch("[^\n]+") do
+        if not line:find("Destroza_Upgrades[/\\]Integrations") and not line:find("hooksecurefunc") and not line:find("%[C%]")
+            and line:find("AddOns") then
+            local file, num = line:match("AddOns[/\\]([^:]+):(%d+)")
+            if file then return file .. ":" .. num end
+        end
+    end
+    return "?"
+end
+
+local tracing, hooked = false, false
+local renders, requests, events, items = {}, {}, {}, {}
+
+local function Count(t, k) t[k] = (t[k] or 0) + 1 end
+
+local function Top(t, n)
+    local list = {}
+    for k, v in pairs(t) do list[#list + 1] = { k, v } end
+    table.sort(list, function(a, b) return a[2] > b[2] end)
+    local out = {}
+    for i = 1, math.min(n, #list) do out[i] = ("%dx %s"):format(list[i][2], list[i][1]) end
+    return out
+end
+
+local ev = CreateFrame("Frame")
+ev:SetScript("OnEvent", function(_, event, id, ok)
+    if not tracing then return end
+    Count(events, event)
+    if ok == false then Count(items, tostring(id) .. " (failed)") end
+end)
+
+local function Hook()
+    if hooked then return end
+    hooked = true
+    local P = _G.NaowhForever and _G.NaowhForever.Professions
+    for _, part in ipairs({ "Window", "List", "Detail" }) do
+        local t = P and P[part]
+        if t and type(t.Render) == "function" then
+            hooksecurefunc(t, "Render", function()
+                if tracing then Count(renders, part .. " <- " .. Caller(debugstack(3, 12, 0))) end
+            end)
+        end
+    end
+    hooksecurefunc(C_Item, "RequestLoadItemDataByID", function(id)
+        if tracing then Count(requests, Caller(debugstack(3, 12, 0))); Count(items, tostring(id)) end
+    end)
+end
+
+function ns.RenderTrace()
+    if tracing then return end
+    Hook()
+    wipe(renders); wipe(requests); wipe(events); wipe(items)
+    tracing = true
+    ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    ev:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+    ns.Print("Trace runs 10 seconds - keep the profession window open.")
+    C_Timer.After(10, function()
+        tracing = false
+        ev:UnregisterAllEvents()
+        local out = { "Redraws:" }
+        for _, l in ipairs(Top(renders, 6)) do out[#out + 1] = "  " .. l end
+        out[#out + 1] = "Item requests by:"
+        for _, l in ipairs(Top(requests, 6)) do out[#out + 1] = "  " .. l end
+        out[#out + 1] = "Items:"
+        for _, l in ipairs(Top(items, 6)) do out[#out + 1] = "  " .. l end
+        out[#out + 1] = "Events:"
+        for _, l in ipairs(Top(events, 3)) do out[#out + 1] = "  " .. l end
+        for _, l in ipairs(out) do ns.Print(l) end
+        if type(DestrozaStatWeightsDB) == "table" then DestrozaStatWeightsDB.renderTrace = out end
+    end)
+end

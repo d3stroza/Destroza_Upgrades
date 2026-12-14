@@ -1628,6 +1628,8 @@ SlashCmdList.DESTROZASTATWEIGHTS = function(msg)
         if ns.AH and ns.AH.Toggle then ns.AH.Toggle() end
     elseif msg:match("^explain") then
         if ns.AH and ns.AH.Explain then ns.AH.Explain(msg:match("^explain%s*(.*)$")) end
+    elseif msg == "trace" then
+        if ns.RenderTrace then ns.RenderTrace() end
     elseif msg == "enchantdump" then
         if ns.DumpEnchants then ns.DumpEnchants() end
     elseif msg == "why" then
