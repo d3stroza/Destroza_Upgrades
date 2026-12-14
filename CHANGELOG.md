@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.12.1
+- Weapon Skill profiles: fast weapons first - more hits, more chances for a skill-up. Weapon speed counts far more than Intellect (-20 per second of speed: a 1.5 weapon beats a 2.8 one by 26 points), Intellect only decides between equally fast weapons. Every weapon type has a base of 100 so weapon scores and gains stay normal. Profiles you have not edited are updated.
+
 ## v2.12.0
 - New profiles "Warrior Weapon Skill", "Paladin Weapon Skill", "Rogue Weapon Skill" and "Hunter Weapon Skill": only Intellect counts, for leveling weapon skills in cheap Intellect gear from the AH (Intellect makes weapon skill rise faster). Off by default - switch them on for a character on the Profiles page. Light blue (#8CD9FF).
 

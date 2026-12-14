@@ -1007,14 +1007,23 @@ ns.PVP_EXAMPLES["Shaman Elemental PvP"] = true
 
 -- Weapon Skill profiles (added in 2.12.0, added = 8): for leveling weapon
 -- skills in cheap Intellect gear (how fast a weapon skill rises depends on
--- Intellect). Intellect is the only stat that counts. Melee classes whose
+-- Intellect). Intellect is the only armor stat that counts. Weapons: speed
+-- counts far more than Intellect - more hits, more chances for a skill-up:
+-- Speed = -20 per second (a 1.5 weapon beats a 2.8 one by 26 points, about
+-- the Intellect of five cheap items), so the fastest weapon wins and
+-- Intellect only decides between equally fast ones. Melee classes whose
 -- normal gear has no Intellect: Warrior, Paladin, Rogue, Hunter. Never
 -- switched on by themselves: on the Profiles page by hand. Light blue.
+-- Every weapon type also gets 100 points, so a weapon's score stays above 0
+-- (speed alone would make it negative) and the gain reads as a normal %.
 ns.OFF_EXAMPLES = {}
+local WEAPON_BASE = "IsAxe=100, Is2HAxe=100, IsMace=100, Is2HMace=100, IsSword=100, Is2HSword=100, "
+    .. "IsDagger=100, IsFist=100, IsPolearm=100, IsStaff=100, IsBow=100, IsGun=100, IsCrossbow=100, "
+    .. "IsThrown=100, IsWand=100"
 for _, c in ipairs({ "Warrior", "Paladin", "Rogue", "Hunter" }) do
     local name = c .. " Weapon Skill"
-    table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 8, off = true,
-        tag = '( Pawn: v1: "' .. name .. '": Class=' .. c .. ', Intellect=1 )' })
+    table.insert(ns.EXAMPLE_PROFILES, { v = 2, added = 8, off = true,
+        tag = '( Pawn: v1: "' .. name .. '": Class=' .. c .. ', Intellect=1, Speed=-20, ' .. WEAPON_BASE .. ' )' })
     ns.OFF_EXAMPLES[name] = true
 end
 
