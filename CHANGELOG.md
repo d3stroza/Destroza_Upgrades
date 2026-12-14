@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.13.1
+- Weapon Skill profiles (Warrior, Rogue, Hunter): the off hand swings too, so it gets a weapon - held-in-off-hand items (orbs) and shields no longer count. The Paladin profile keeps them (Paladins can't dual-wield). Profiles you have not edited are updated.
+
 ## v2.13.0
 - AH Upgrades with a Weapon Skill profile: the Main Hand, Off Hand and Ranged offers show the best 2 weapons of every weapon type, with the type in front ("Dagger", "Sword", "2H Axe", ...), so you find the fastest cheap weapon for the skill you are leveling. Other profiles keep the full list.
 

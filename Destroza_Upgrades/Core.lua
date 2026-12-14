@@ -1020,10 +1020,15 @@ ns.OFF_EXAMPLES = {}
 local WEAPON_BASE = "IsAxe=100, Is2HAxe=100, IsMace=100, Is2HMace=100, IsSword=100, Is2HSword=100, "
     .. "IsDagger=100, IsFist=100, IsPolearm=100, IsStaff=100, IsBow=100, IsGun=100, IsCrossbow=100, "
     .. "IsThrown=100, IsWand=100"
+-- Classes that dual-wield (Warrior, Rogue, Hunter): the off hand swings too,
+-- so held-in-off-hand items (orbs) and shields don't count there (X) - the
+-- off hand gets a weapon. A Paladin can't dual-wield: it keeps them.
+local DUAL_WIELD = { Warrior = true, Rogue = true, Hunter = true }
 for _, c in ipairs({ "Warrior", "Paladin", "Rogue", "Hunter" }) do
     local name = c .. " Weapon Skill"
-    table.insert(ns.EXAMPLE_PROFILES, { v = 2, added = 8, off = true,
-        tag = '( Pawn: v1: "' .. name .. '": Class=' .. c .. ', Intellect=1, Speed=-20, ' .. WEAPON_BASE .. ' )' })
+    table.insert(ns.EXAMPLE_PROFILES, { v = 3, added = 8, off = true,
+        tag = '( Pawn: v1: "' .. name .. '": Class=' .. c .. ', Intellect=1, Speed=-20, ' .. WEAPON_BASE
+            .. (DUAL_WIELD[c] and ', IsFrill=X, IsShield=X' or '') .. ' )' })
     ns.OFF_EXAMPLES[name] = true
 end
 
