@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.13.2
+- AH Upgrades with a Weapon Skill profile: the weapon slots now offer every weapon type you can wield, not only weapons better than the one in your hand (a 2H Axe is slower than your dagger, but you may want to level Two-Handed Axes). One weapon per type - the best by your sort - with the type in front.
+
 ## v2.13.1
 - Weapon Skill profiles (Warrior, Rogue, Hunter): the off hand swings too, so it gets a weapon - held-in-off-hand items (orbs) and shields no longer count. The Paladin profile keeps them (Paladins can't dual-wield). Profiles you have not edited are updated.
 

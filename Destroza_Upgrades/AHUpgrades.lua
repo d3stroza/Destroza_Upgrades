@@ -103,6 +103,22 @@ function AH.ProfileId()
     return ns.ActiveProfiles()[1]
 end
 
+-- A Weapon Skill profile (Intellect + fast weapons, for leveling weapon skills).
+local function IsWeaponSkill(pid)
+    local p = pid and ns.GetProfile(pid)
+    if not p then return false end
+    local ex = p.example and p.example.name
+    return (ex and ns.OFF_EXAMPLES and ns.OFF_EXAMPLES[ex]) and true
+        or ((p.name or ""):find("Weapon Skill") ~= nil)
+end
+AH.IsWeaponSkill = IsWeaponSkill
+-- Weapon slots of a Weapon Skill profile: every weapon type is offered, not
+-- only the ones better than what you wield (you level one type at a time).
+local WEAPON_LOC = {
+    INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true,
+    INVTYPE_2HWEAPON = true, INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true,
+}
+
 -- Tracked by event: Naowh / other AH skins may hide or replace AuctionHouseFrame.
 local ahIsOpen = false
 local function AHOpen()
@@ -162,6 +178,7 @@ local function Judge(pid, itemString, meta)
     local base, empty = ns.Baseline(pid, info)
     if base == nil then return "pending", "equipped" end
     if base == false then return nil, "slotRule" end
+    if WEAPON_LOC[info.equipLoc] and IsWeaponSkill(pid) then base = 0 end
     local gain = score - base
     if gain <= 0.0001 and not (empty and score > 0) then return nil, "notBetter" end
     if gain <= 0 then gain = score end
@@ -749,20 +766,17 @@ local function OfferRow(parent, i)
     return r
 end
 
--- Weapon Skill profiles: the weapon slots show the best 2 of every weapon
--- type (you level one weapon type at a time), with the type in front.
+-- Weapon Skill profiles: the weapon slots show the best weapon of every
+-- weapon type you can wield (you level one type at a time), type in front.
 local WEAPON_SLOT = { MAINHAND = true, OFFHAND = true, RANGED = true }
-local PER_TYPE = 2
+local PER_TYPE = 1
 local TYPE_NAME = {
     IsAxe = "Axe", Is2HAxe = "2H Axe", IsMace = "Mace", Is2HMace = "2H Mace", IsSword = "Sword",
     Is2HSword = "2H Sword", IsDagger = "Dagger", IsFist = "Fist", IsPolearm = "Polearm", IsStaff = "Staff",
     IsBow = "Bow", IsGun = "Gun", IsCrossbow = "Crossbow", IsThrown = "Thrown", IsWand = "Wand",
 }
 local function WeaponSkillProfile()
-    local p = AH.ProfileId and ns.GetProfile(AH.ProfileId())
-    if not p then return false end
-    local ex = p.example and p.example.name
-    return (ex and ns.OFF_EXAMPLES and ns.OFF_EXAMPLES[ex]) or (p.name or ""):find("Weapon Skill") ~= nil
+    return IsWeaponSkill(AH.ProfileId and AH.ProfileId())
 end
 local function ByWeaponType(list)
     local count, out = {}, {}
@@ -1043,7 +1057,7 @@ function Render(light)
     end
     frame.offerTitle:SetText((SLOT_NAME[selected] or "Slot") .. " · Offers" ..
         (#list > 0 and ("  |cff9d9d9d(" .. #list .. ")|r") or "") ..
-        (byType and ("  |cff8cd9ffbest " .. PER_TYPE .. " per weapon type|r") or "") ..
+        (byType and ("  |cff8cd9ffbest per weapon type|r") or "") ..
         (suffixFilter and ("  |cffffd200" .. suffixFilter .. "|r |cff9d9d9d(click it again to show all)|r") or ""))
     local sc = frame.offers
     for i, o in ipairs(list) do
