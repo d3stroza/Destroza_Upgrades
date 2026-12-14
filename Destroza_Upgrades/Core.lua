@@ -555,7 +555,8 @@ local function InitDB()
     if not cdb.initialized then
         cdb.initialized = true
         for id, p in pairs(db.profiles) do
-            local pvp = p.example and ns.PVP_EXAMPLES and ns.PVP_EXAMPLES[p.example.name]
+            local pvp = p.example and ((ns.PVP_EXAMPLES and ns.PVP_EXAMPLES[p.example.name])
+                or (ns.OFF_EXAMPLES and ns.OFF_EXAMPLES[p.example.name]))
             if p.class == me and not pvp then cdb.active[id] = true end
         end
     else
@@ -568,7 +569,7 @@ local function InitDB()
         local added = {}
         for _, ex in ipairs(ns.EXAMPLE_PROFILES) do
             local exName = ex.tag:match('"([^"]+)"')
-            if (ex.added or 1) > seen and not ex.pvp then added[exName] = true end
+            if (ex.added or 1) > seen and not ex.pvp and not ex.off then added[exName] = true end
         end
         local hasActive = false
         for id in pairs(cdb.active) do
@@ -1004,6 +1005,19 @@ ns.PVP_EXAMPLES["Shaman Enhancement PvP"] = true
 table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 7, pvp = true, tag = '( Pawn: v1: "Shaman Elemental PvP": Class=Shaman, SpellDamage=1, NatureSpellDamage=0.9, FireSpellDamage=0.3, SpellPenetration=0.8, Intellect=0.6, Mp5=1.5, Healing=0.3, Stamina=1.3, Armor=0.04, FireResist=0.15, NatureResist=0.15, FrostResist=0.15, ShadowResist=0.15, ArcaneResist=0.1, SpellHitRatingLevel1=1, SpellHitRatingLevel60=14, SpellHasteRatingLevel1=0.6, SpellHasteRatingLevel60=8, SpellCritRatingLevel1=0.5, SpellCritRatingLevel60=8, SpiritLevel1=0.3, SpiritLevel60=0.1 )' })
 ns.PVP_EXAMPLES["Shaman Elemental PvP"] = true
 
+-- Weapon Skill profiles (added in 2.12.0, added = 8): for leveling weapon
+-- skills in cheap Intellect gear (how fast a weapon skill rises depends on
+-- Intellect). Intellect is the only stat that counts. Melee classes whose
+-- normal gear has no Intellect: Warrior, Paladin, Rogue, Hunter. Never
+-- switched on by themselves: on the Profiles page by hand. Light blue.
+ns.OFF_EXAMPLES = {}
+for _, c in ipairs({ "Warrior", "Paladin", "Rogue", "Hunter" }) do
+    local name = c .. " Weapon Skill"
+    table.insert(ns.EXAMPLE_PROFILES, { v = 1, added = 8, off = true,
+        tag = '( Pawn: v1: "' .. name .. '": Class=' .. c .. ', Intellect=1 )' })
+    ns.OFF_EXAMPLES[name] = true
+end
+
 -- Highest "added" generation among the examples (see InitDB).
 ns.EXAMPLE_GEN = 1
 for _, ex in ipairs(ns.EXAMPLE_PROFILES) do ns.EXAMPLE_GEN = math.max(ns.EXAMPLE_GEN, ex.added or 1) end
@@ -1036,6 +1050,8 @@ ns.EXAMPLE_COLORS = {
 }
 -- PvP profiles: all silver (#E6E6E6).
 for name in pairs(ns.PVP_EXAMPLES) do ns.EXAMPLE_COLORS[name] = { 0.90, 0.90, 0.90 } end
+-- Weapon Skill profiles: light blue (#8CD9FF), Intellect's color.
+for name in pairs(ns.OFF_EXAMPLES) do ns.EXAMPLE_COLORS[name] = { 0.55, 0.85, 1.00 } end
 
 -- The colors earlier versions gave the examples. A profile that still has
 -- its old color gets the new one; a color you picked yourself stays.
