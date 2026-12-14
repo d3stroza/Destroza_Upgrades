@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.11.1
+- Fixed: Naowh's profession window kept redrawing itself (the reagents flickered) on characters with unlearned recipes that need an item Forever doesn't have (e.g. item 234011). The arrows asked Naowh on every redraw whether each unlearned recipe can be learned now, which made it request that item again, and every "no such item" answer redrew the window. The answer is now kept per recipe until your skills or recipes change, and items the server reports as missing are not asked for again for 5 minutes.
+
 ## v2.11.0
 - Window buttons in Windows style, drawn as icons: X closes (red on hover), one square = Maximize (Enchants checklist), two squares = Restore Down (big window, Enchants tab: opens the checklist and closes the window).
 

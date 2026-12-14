@@ -48,16 +48,33 @@ end
 --  right now ("Learnable now").
 -------------------------------------------------------------------------------
 -- spell number, false (an enchant, but not shown), or nil (not an enchant)
+-- Whether an unlearned recipe can be learned now, asked of Naowh once per
+-- recipe and kept until skills or recipes change (or 60 s pass): asking on
+-- every redraw of Naowh's list made it request missing reagent items again
+-- and again, and every answer redrew the list (the window kept flickering).
+local readyCache, readyAt = {}, 0
+local READY_KEEP = 60
+local readyEv = CreateFrame("Frame")
+for _, e in ipairs({ "NEW_RECIPE_LEARNED", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRAINER_CLOSED" }) do
+    pcall(readyEv.RegisterEvent, readyEv, e)
+end
+readyEv:SetScript("OnEvent", function() wipe(readyCache) end)
+
 function ns.EnchantRecipe(entry)
     if not entry then return nil end
     local spell = (entry.recipe and entry.recipe.recipeID) or (entry.unlearned and entry.unlearned.spell)
     if not spell or not SlotData(spell) then return nil end
     if entry.recipe then return spell end
-    local nf = _G.NaowhForever
-    local rf = nf and nf.RecipeFinder
-    local ok, status = pcall(function() return rf and rf.Status(entry.unlearned) end)
-    if ok and status == "ready" then return spell end
-    return false
+    if GetTime() - readyAt > READY_KEEP then wipe(readyCache); readyAt = GetTime() end
+    local ready = readyCache[spell]
+    if ready == nil then
+        local nf = _G.NaowhForever
+        local rf = nf and nf.RecipeFinder
+        local ok, status = pcall(function() return rf and rf.Status(entry.unlearned) end)
+        ready = (ok and status == "ready") and true or false
+        readyCache[spell] = ready
+    end
+    return ready and spell or false
 end
 
 -------------------------------------------------------------------------------

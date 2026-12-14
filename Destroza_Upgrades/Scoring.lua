@@ -338,6 +338,10 @@ local parsed = {}          -- itemString -> info | false (not gear)
 local parsedCount = 0
 local pendingIds = {}      -- itemID -> true while waiting for server data
 ns.pendingIds = pendingIds
+-- itemID -> GetTime() when the server answered "no such item": not asked
+-- again for a while (asking again in a loop made Naowh's window redraw itself)
+local failedIds = {}
+local FAILED_WAIT = 300
 
 local minLevelPattern, durabilityPattern
 local function IgnoredRedLine(text)
@@ -416,6 +420,9 @@ function ns.Parse(itemString)
         return false
     end
     if C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(itemID) then
+        local failedAt = failedIds[itemID]
+        if failedAt and GetTime() - failedAt < FAILED_WAIT then return false end
+        failedIds[itemID] = nil
         pendingIds[itemID] = true
         C_Item.RequestLoadItemDataByID(itemID)
         return nil
@@ -925,7 +932,7 @@ ev:RegisterEvent("SPELLS_CHANGED")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 pcall(ev.RegisterEvent, ev, "ITEM_DATA_LOAD_RESULT")
-ev:SetScript("OnEvent", function(_, event, a)
+ev:SetScript("OnEvent", function(_, event, a, success)
     if event == "PLAYER_EQUIPMENT_CHANGED" then
         wipe(equippedStrings); wipe(equippedScoreStrings)
         ns.WipeUpgrades()
@@ -962,6 +969,12 @@ ev:SetScript("OnEvent", function(_, event, a)
     elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
         if not (a and pendingIds[a]) then return end
         pendingIds[a] = nil
+        if success == false then
+            -- the server has no data for it: no arrow, and no new request
+            -- (and no refresh) for FAILED_WAIT seconds
+            failedIds[a] = GetTime()
+            return
+        end
     else
         -- skills / spells: only a real change of what you can wear rescans
         local sig = WearSignature()
