@@ -182,6 +182,20 @@ local STAT_KEYS = {
     ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "_dps",
 }
 
+-- GetItemStats gives Forever's ratings as rating points, our weights are per
+-- 1%: points per 1% at 60, as Naowh's StatWeights reads them (10 hit rating
+-- is "1.0%" on the tooltip). Parry as in the classic rating table at 60.
+local PER_PERCENT = {
+    ITEM_MOD_HIT_RATING_SHORT = 10, ITEM_MOD_HIT_MELEE_RATING_SHORT = 10, ITEM_MOD_HIT_RANGED_RATING_SHORT = 10,
+    ITEM_MOD_HIT_SPELL_RATING_SHORT = 10,
+    ITEM_MOD_CRIT_RATING_SHORT = 14, ITEM_MOD_CRIT_MELEE_RATING_SHORT = 14, ITEM_MOD_CRIT_RANGED_RATING_SHORT = 14,
+    ITEM_MOD_CRIT_SPELL_RATING_SHORT = 14,
+    ITEM_MOD_HASTE_RATING_SHORT = 10, ITEM_MOD_HASTE_SPELL_RATING_SHORT = 10,
+    ITEM_MOD_EXPERTISE_RATING_SHORT = 10,
+    ITEM_MOD_DODGE_RATING_SHORT = 12, ITEM_MOD_PARRY_RATING_SHORT = 15, ITEM_MOD_BLOCK_RATING_SHORT = 5,
+}
+ns.PER_PERCENT = PER_PERCENT
+
 -------------------------------------------------------------------------------
 --  Item types and slots
 -------------------------------------------------------------------------------
@@ -475,6 +489,8 @@ function ns.Parse(itemString)
         for key, v in pairs(api) do
             local st = STAT_KEYS[key]
             if st and type(v) == "number" then
+                -- a rating in points -> its percent (the weights are per 1%)
+                if PER_PERCENT[key] then v = v / PER_PERCENT[key] end
                 fromApi[st] = math.max(fromApi[st] or 0, v)
             end
         end

@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.14.2
+- Ratings counted 10x too high (or 14x for crit) on items whose tooltip line the addon did not read: the game's item stats give Forever's ratings in rating points (10 hit rating = 1%), the weights are per 1%. Hit, crit, haste, expertise, dodge, parry and block from the game's item stats are now turned into their percent first (points per 1% as Naowh's StatWeights reads them: hit/haste/expertise 10, crit 14, dodge 12, parry 15, block 5). Affects every profile.
+
 ## v2.14.1
 - Warrior Protection: Expertise at level 60 lowered from 131 to 65 per 1%. The tank sim it came from sat at the hit cap and put the leftover value on Expertise; 1% Expertise takes 1% off both dodge and parry (about twice Hit) plus a little for the boss's parry haste. Profiles that still hold 131 are changed once.
 
