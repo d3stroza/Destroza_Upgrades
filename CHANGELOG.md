@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.14.1
+- Warrior Protection: Expertise at level 60 lowered from 131 to 65 per 1%. The tank sim it came from sat at the hit cap and put the leftover value on Expertise; 1% Expertise takes 1% off both dodge and parry (about twice Hit) plus a little for the boss's parry haste. Profiles that still hold 131 are changed once.
+
 ## v2.14.0
 - Naowh Professions: the "Stat Weights vs. current enchant" lines now sit in a small panel of their own under Naowh's window - inside the detail pane they covered the reagents of recipes with many of them.
 - New /dupgrades trace: for 10 seconds counts what makes Naowh's profession window draw itself again and who asks the game for item data, then prints the top callers (to find the remaining flicker).

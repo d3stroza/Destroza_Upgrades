@@ -439,6 +439,20 @@ local function InitDB()
         end
         db.simProt2 = true
     end
+    -- "Warrior Protection": Expertise at 60 131 -> 65 per 1%. The sim sat at
+    -- the hit cap and put all leftover value on Expertise; 1% Expertise takes
+    -- 1% off both dodge and parry (about 2x Hit = 55) plus a little for the
+    -- boss's parry haste. Only where it still holds the sim's 131.
+    if not db.protExpertise65 then
+        for _, p in pairs(db.profiles or {}) do
+            if p.name == "Warrior Protection" and p.class == "WARRIOR" then
+                local e = p.levelScale and p.levelScale.ExpertiseRating
+                if e and e.hi == 131 then e.hi = 65 end
+                if p.weights and p.weights.ExpertiseRating == 131 then p.weights.ExpertiseRating = 65 end
+            end
+        end
+        db.protExpertise65 = true
+    end
     -- "Warrior Arms" at 60: a WoWSims-style DPS sim ("Pre-BiS - Arms",
     -- Attack Power = 1, under the hit cap). Weapon DPS: 14 (any weapon) +
     -- 2.71 (two-hander) = the sim's 16.71. Stats the sim doesn't weigh stay.
@@ -626,7 +640,7 @@ ns.EXAMPLE_PROFILES = {
     { v = 7, tag = '( Pawn: v1: "Warrior Protection": Class=Warrior, ApLevel1=1, ApLevel60=1, ApLateFrom=55, StrengthLevel1=2.2, StrengthLevel60=2.3, StrengthLateFrom=55, '
     .. 'StaminaLevel1=0.75, StaminaLevel60=4.26, StaminaLateFrom=55, '
     .. 'MeleeDpsLevel1=14, MeleeDpsLevel60=13.81, MeleeDpsLateFrom=55, '
-    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=131, ExpertiseRatingLateFrom=55, '
+    .. 'ExpertiseRatingLevel1=6, ExpertiseRatingLevel60=65, ExpertiseRatingLateFrom=55, '
     .. 'HitRatingLevel1=6, HitRatingLevel60=27.62, CritRatingLevel1=4, CritRatingLevel60=22.8, '
     .. 'HasteRatingLevel1=2, HasteRatingLevel60=10, AgilityLevel1=2.2, AgilityLevel60=2.22, '
     .. 'DefenseRatingLevel1=0.1, DefenseRatingLevel60=2, DefenseRatingLateFrom=55, '
