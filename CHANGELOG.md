@@ -1,5 +1,10 @@
 # Patch notes – Destroza Upgrades
 
+## v2.15.3
+- Fixed: many enchants already on your gear had a score of 0, because the addon only read "+5 Agility" and not "Stamina +9", "HP +150" or "Defense +4 and Stamina +10". Gains on the Enchants tab are now the real difference, and "Best for my profile" no longer suggests the enchant you already have. The same goes for "Count enchants on equipped items" and Naowh's enchant comparison.
+- Shield spikes ("Thorium Spike (20-30)") count as Damage on Block, with their average.
+- Procs and speed (Crusader, Minor Speed) still have no score.
+
 ## v2.15.2
 - Enchants tab: the Neck slot was missing. It now has its own row with Forever's necklace enchants (Strength, Agility, Spell Power, Healing Power, Deflection), and "Best for my profile", the materials and the mini view include it.
 - Naowh Professions: necklace enchants are compared with the necklace you wear, so they get upgrade arrows too.

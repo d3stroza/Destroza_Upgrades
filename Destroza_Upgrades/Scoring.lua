@@ -407,6 +407,78 @@ local function ParseLine(text, stats)
 end
 ns._ParseLine = ParseLine  -- for /dsw dump and tests
 
+-- The "Enchanted: ..." line of an item has wordings of its own: the name often
+-- comes first ("Stamina +9", "HP +150"), one enchant can give several stats
+-- ("Defense +4 and Stamina +10"), shield spikes only say "Thorium Spike (20-30)".
+-- name (lower case) -> stats it counts for
+local ENCH_NAMES = {
+    ["hp"] = { "_health" }, ["health"] = { "_health" }, ["mana"] = { "_mana" },
+    ["strength"] = { "Strength" }, ["agility"] = { "Agility" }, ["stamina"] = { "Stamina" },
+    ["intellect"] = { "Intellect" }, ["spirit"] = { "Spirit" },
+    ["all stats"] = ALL5, ["stats"] = ALL5,
+    ["armor"] = { "Armor" }, ["reinforced armor"] = { "Armor" },
+    ["defense"] = { "DefenseRating" }, ["defense skill"] = { "DefenseRating" },
+    ["block value"] = { "BlockValue" }, ["shield block value"] = { "BlockValue" }, ["block"] = { "BlockValue" },
+    ["attack power"] = { "Ap" }, ["ranged attack power"] = { "Rap" },
+    ["spell power"] = { "SpellDamage", "Healing" }, ["spell damage"] = { "SpellDamage", "Healing" },
+    ["spell damage and healing"] = { "SpellDamage", "Healing" }, ["healing and spell damage"] = { "SpellDamage", "Healing" },
+    ["damage and healing spells"] = { "SpellDamage", "Healing" },
+    ["healing"] = { "Healing" }, ["healing spells"] = { "Healing" }, ["healing power"] = { "Healing" },
+    ["damage"] = { "_wdmg" }, ["weapon damage"] = { "_wdmg" },
+    ["mana regen"] = { "Mp5" }, ["mana every 5 sec"] = { "Mp5" }, ["mana per 5 sec"] = { "Mp5" },
+    ["health every 5 sec"] = { "Hp5" }, ["health per 5 sec"] = { "Hp5" },
+    ["all resistances"] = RES5, ["all resistance"] = RES5, ["resist all"] = RES5,
+}
+for _, sc in ipairs({ "Fire", "Nature", "Frost", "Shadow", "Arcane" }) do
+    local low = sc:lower()
+    ENCH_NAMES[low .. " resistance"] = { sc .. "Resist" }
+    ENCH_NAMES[low .. " resist"] = { sc .. "Resist" }
+    ENCH_NAMES[low .. " damage"] = { sc .. "SpellDamage" }
+    ENCH_NAMES[low .. " spell damage"] = { sc .. "SpellDamage" }
+end
+-- the same with a percent ("Dodge +1%")
+local ENCH_PERCENT = {
+    ["dodge"] = { "DodgeRating" }, ["parry"] = { "ParryRating" }, ["block"] = { "BlockRating" },
+    ["hit"] = { "HitRating" }, ["crit"] = { "CritRating" }, ["critical strike"] = { "CritRating" },
+    ["haste"] = { "HasteRating" }, ["attack speed"] = { "HasteRating" },
+}
+
+-- One "name +number" or "+number name"; true when it was a stat we know.
+local function ParseEnchantPart(text, stats)
+    if ParseLine(text, stats) then return true end
+    local name, num, pct = text:match("^(%a[%a%d ]-) %+?([%d,]*%.?%d+)(%%?)$")
+    if not name then num, pct, name = text:match("^%+?([%d,]*%.?%d+)(%%?) (%a[%a%d ]*)%.?$") end
+    if not name then return false end
+    local list = (pct == "%" and ENCH_PERCENT or ENCH_NAMES)[name:lower()]
+    local v = Num(num)
+    if not list or not v then return false end
+    for _, st in ipairs(list) do stats[st] = (stats[st] or 0) + v end
+    return true
+end
+
+local function ParseEnchant(text, stats)
+    local a, b = text:match("Spike %((%d+) ?%- ?(%d+)%)$")
+    if a then
+        stats.BlockDamage = (stats.BlockDamage or 0) + (Num(a) + Num(b)) / 2
+        return
+    end
+    if ParseEnchantPart(text, stats) then return end
+    -- "Healing +11 and Spell Damage +4": the damage part does not heal as well
+    local h, d = text:match("^Healing[%a ]- %+(%d+) and [%a ]-Damage[%a ]- %+(%d+)$")
+    if h then
+        stats.Healing = (stats.Healing or 0) + Num(h)
+        stats.SpellDamage = (stats.SpellDamage or 0) + Num(d)
+        return
+    end
+    local mp5 = text:match("^Mana Regen %+?(%d+) per 5 sec%.?$")
+    if mp5 then stats.Mp5 = (stats.Mp5 or 0) + Num(mp5) return end
+    -- several stats in one line
+    local parts = text:gsub(" and ", "\n"):gsub(" & ", "\n"):gsub("/", "\n"):gsub(", ", "\n")
+    if not parts:find("\n", 1, true) then return end
+    for part in parts:gmatch("[^\n]+") do ParseEnchantPart(strtrim(part), stats) end
+end
+ns._ParseEnchant = ParseEnchant
+
 local function TypeFlag(classID, subclassID, equipLoc)
     if classID == CLASS_WEAPON then return WEAPON_TYPE[subclassID] end
     if classID == CLASS_ARMOR then
@@ -449,6 +521,7 @@ function ns.Parse(itemString)
     end
 
     local stats, unusable, unique, randomEnchant = {}, false, false, false
+    local ench                    -- stats of the "Enchanted: ..." lines, added last
     local needsTraining = false   -- only the item's type is red: not trained yet
     local UNIQUE = ITEM_UNIQUE or "Unique"
     local UNIQUE_EQ = ITEM_UNIQUE_EQUIPPABLE or "Unique-Equipped"
@@ -468,7 +541,13 @@ function ns.Parse(itemString)
             local low = left:lower()
             if low:find("random enchant", 1, true) or low:find("random bonus", 1, true)
                 or low:find("random stat", 1, true) then randomEnchant = true end
-            ParseLine((left:gsub("^Enchanted: ", "")), stats)
+            local enchText = left:match("^Enchanted: (.+)$")
+            if enchText then
+                ench = ench or {}
+                ParseEnchant(enchText, ench)
+            else
+                ParseLine(left, stats)
+            end
             if IsRed(line.leftColor) and not IgnoredRedLine(left) then unusable = true end
         end
         if line.rightText and line.rightText ~= "" then
@@ -482,8 +561,9 @@ function ns.Parse(itemString)
         if left and left:find(" %(%d+/%d+%)$") then break end
     end
 
-    -- Fallback: GetItemStats for stats the tooltip did not name.
-    local ok, api = pcall(C_Item.GetItemStats, AsHyperlink(itemString))
+    -- Fallback: GetItemStats for stats the tooltip did not name. Asked for the
+    -- item without its enchant, whose stats are added below.
+    local ok, api = pcall(C_Item.GetItemStats, AsHyperlink(ench and BuildItemString(itemString) or itemString))
     if ok and type(api) == "table" then
         local fromApi = {}
         for key, v in pairs(api) do
@@ -502,6 +582,10 @@ function ns.Parse(itemString)
         for st, v in pairs(fromApi) do
             if (stats[st] or 0) == 0 and v ~= 0 then stats[st] = v end
         end
+    end
+
+    if ench then
+        for st, v in pairs(ench) do stats[st] = (stats[st] or 0) + v end
     end
 
     -- Weapon DPS stats
