@@ -1,5 +1,10 @@
 # Patch notes – Destroza Upgrades
 
+## v2.16.2
+- Enchants tab: "New enchant" now shows the enchant that is on the gear until you pick another one, instead of "keep current".
+- Fixed: a picked enchant counted as done as soon as any enchant was put on the item, and one that was already on the gear still asked for materials. It now compares with the real enchant; a pick is dropped when you put something else on that item.
+- Scores on the Enchants tab show one decimal.
+
 ## v2.16.1
 - Fixed: a gain of "+0.0" could show next to an enchant you already have.
 

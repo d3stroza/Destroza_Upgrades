@@ -170,6 +170,37 @@ local function ChoiceEffect(e)
     return ns.ENCHANT_EFFECT[e.id]
 end
 
+local function ItemID(link) return tonumber(link and link:match("item:(%d+)")) end
+
+-- A new pick; remembers the item and its enchant at that moment.
+local function MakePlan(e, link)
+    return { kind = e.kind, id = e.id, was = EnchantID(link), item = ItemID(link) }
+end
+
+-- Is the picked enchant the one on the gear? By its enchant effect; an enchant
+-- the data does not know counts once the gear's enchant has changed.
+local function IsOnGear(p, link)
+    local now = EnchantID(link)
+    if now == 0 then return false end
+    local eff = ChoiceEffect(p)
+    if eff then return eff == now end
+    return now ~= (p.was or 0)
+end
+
+-- The pick of a slot. When something else was put on that item since, the pick
+-- is history and goes.
+local function SlotPlan(slot, link)
+    local p = Plan()[slot]
+    if not p or not link then return p end
+    p.done = IsOnGear(p, link)
+    local now = EnchantID(link)
+    if not p.done and now ~= 0 and now ~= (p.was or 0) and (not p.item or p.item == ItemID(link)) then
+        Plan()[slot] = nil
+        return nil
+    end
+    return p
+end
+
 local TIER_TEXT = { [2] = "|cff40ff40BiS|r", [1] = "|cffffd100fine|r", [0] = "|cffff6060off-spec|r" }
 -- 2 = BiS, 1 = fine, 0 = does not fit the spec, nil = no list or an enchant it
 -- does not know
@@ -382,10 +413,9 @@ end
 local function PlannedSlots()
     local out = {}
     for _, slot in ipairs(SLOTS) do
-        local p = Plan()[slot]
         local link = GetInventoryItemLink("player", slot)
+        local p = SlotPlan(slot, link)
         if p and link then
-            p.done = EnchantID(link) ~= 0 and EnchantID(link) ~= (p.was or 0)
             out[#out + 1] = { slot = slot, plan = p, link = link }
         end
     end
@@ -480,12 +510,12 @@ function E.Best()
                 end
             end
             if best and (list or type(cur) ~= "number" or bestS > cur + 1e-6) then
-                Plan()[slot] = { kind = best.kind, id = best.id, was = EnchantID(link) }
+                Plan()[slot] = MakePlan(best, link)
                 changed = changed + 1
             else
                 -- nothing better: an older pick that is not on the gear goes
                 local p = Plan()[slot]
-                if p and (EnchantID(link) == 0 or EnchantID(link) == (p.was or 0)) then Plan()[slot] = nil end
+                if p and not IsOnGear(p, link) then Plan()[slot] = nil end
             end
         end
     end
@@ -504,7 +534,7 @@ local function Fmt(v)
     if v == "?" then return "|cff6b6b70?|r" end
     if v == "utility" then return "|cff6b6b70Utility|r" end
     if not v then return "|cff6b6b70...|r" end
-    return ns.FormatNumber and ns.FormatNumber(v) or ("%.1f"):format(v)
+    return ns.FormatNumber(math.floor(v * 10 + 0.5) / 10)
 end
 
 local OpenPicker   -- below
@@ -616,27 +646,32 @@ local function PaintRow(r, slot)
     r.curScore:SetText(Fmt(cs))
     local choices = Choices(slot, link)
     r.pick:SetShown(#choices > 0)
-    local plan = Plan()[slot]
+    local plan = SlotPlan(slot, link)
     if #choices == 0 then
         r.newScore:SetText("")
         r.cost:SetText("|cff6b6b70no enchants|r")
         return
     end
-    if plan then
-        local done = EnchantID(link) ~= 0 and EnchantID(link) ~= (plan.was or 0)
+    if (not plan or plan.done) and EnchantID(link) ~= 0 then
+        -- nothing else picked: what is on the gear stays
+        local name
+        for _, e in ipairs(choices) do
+            if ChoiceEffect(e) == EnchantID(link) then name = ShortName(e) break end
+        end
+        name = name or (cur and cur:gsub("^Enchanted: ", "")) or "enchanted"
+        r.pick:SetLabel((tier and TIER_TEXT[tier] .. "  " or "") .. name)
+        r.newScore:SetText(Fmt(cs))
+        r.cost:SetText("|cff40ff40on the gear|r")
+    elseif plan then
         local pt = Tier(list, ChoiceEffect(plan))
-        r.pick:SetLabel((done and "|cff40ff40done:|r " or "") .. (pt and TIER_TEXT[pt] .. "  " or "") .. ShortName(plan))
+        r.pick:SetLabel((pt and TIER_TEXT[pt] .. "  " or "") .. ShortName(plan))
         local s = ChoiceScore(plan, ns.ItemString(link))
         local gain = (type(s) == "number" and type(cs) == "number") and (s - cs) or nil
         r.newScore:SetText(Fmt(s) .. (gain and (gain > 0.05 and (" |cff40ff40+" .. Fmt(gain) .. "|r") or "") or ""))
-        if done then
-            r.cost:SetText("|cff40ff40on the gear|r")
-        else
-            local cost, loot = NeedsCost(ChoiceNeeds(plan))
-            r.cost:SetText(W.Money(cost) .. (#loot > 0 and " |cffff9933*|r" or ""))
-        end
+        local cost, loot = NeedsCost(ChoiceNeeds(plan))
+        r.cost:SetText(W.Money(cost) .. (#loot > 0 and " |cffff9933*|r" or ""))
     else
-        r.pick:SetLabel("|cff9a9a9ekeep current|r")
+        r.pick:SetLabel("|cff9a9a9eno enchant, pick one|r")
         r.newScore:SetText("")
         r.cost:SetText("")
     end
@@ -805,7 +840,7 @@ local function BuildPicker()
         l:SetScript("OnClick", function(self)
             if not self.data then return end
             local r = picker.row
-            Plan()[r.slotID] = { kind = self.data.e.kind, id = self.data.e.id, was = EnchantID(r.link) }
+            Plan()[r.slotID] = MakePlan(self.data.e, r.link)
             picker:Hide()
             E.Refresh()
         end)
