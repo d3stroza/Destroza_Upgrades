@@ -516,6 +516,22 @@ local function InitDB()
         end
         db.struckDamage1 = true
     end
+    -- Warrior tank profiles carry a shield: off-hand weapons are excluded.
+    -- Their DPS used to outscore every shield. Once, unless you gave them a
+    -- weight yourself.
+    if not db.protNoOffHand then
+        for _, p in pairs(db.profiles or {}) do
+            local n = (p.name or ""):lower()
+            local isTank = p.class == "WARRIOR" and ((p.example and p.example.name == "Warrior Protection")
+                or n:find("prot", 1, true) or n:find("tank", 1, true) or n == "troll warrior sustain")
+            local w = p.weights or {}
+            if isTank and not w.IsOffHand and not w.OffHandDps and not (p.ignore and p.ignore.IsShield) then
+                p.ignore = p.ignore or {}
+                p.ignore.IsOffHand = true
+            end
+        end
+        db.protNoOffHand = true
+    end
     DestrozaStatWeightsCharDB = DestrozaStatWeightsCharDB or {}
     cdb = DestrozaStatWeightsCharDB
     cdb.active = cdb.active or {}
@@ -659,7 +675,7 @@ ns.EXAMPLE_PROFILES = {
     .. 'ArmorLevel1=0.02, ArmorLevel60=0.33, ArmorLateFrom=55, '
     .. 'Hp5Level1=1.5, Hp5Level60=0.48, Hp5LateFrom=55, '
     .. 'FireResist=0.05, NatureResist=0.05, FrostResist=0.05, ShadowResist=0.05, ArcaneResist=0.05, '
-    .. 'BlockDamageLevel1=1, BlockDamageLevel60=1.19, BlockDamageLateFrom=55, StruckDamageLevel1=2, StruckDamageLevel60=2.38, StruckDamageLateFrom=55, IsTwoHand=X, IsFrill=X, SpiritLevel1=1, SpiritLevel60=0.48 )' },
+    .. 'BlockDamageLevel1=1, BlockDamageLevel60=1.19, BlockDamageLateFrom=55, StruckDamageLevel1=2, StruckDamageLevel60=2.38, StruckDamageLateFrom=55, IsTwoHand=X, IsFrill=X, IsOffHand=X, SpiritLevel1=1, SpiritLevel60=0.48 )' },
     -- Warrior Fury (v4): damage first. Same model as Protection, but more of
     -- the damage comes from the weapons (white hits, Whirlwind) and crits also
     -- feed Flurry and rage, so Hit / Crit / Expertise / Haste are worth more

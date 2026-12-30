@@ -788,7 +788,10 @@ function ns.Baseline(profileId, info)
         -- hand comes off that hand's baseline instead, so score - baseline is
         -- the real difference there (and every caller keeps working as is).
         local bMH = mh - HandExtra(profileId, info, "MH")
-        if CanDualWield() and not MainHandIs2H() and OffHandHoldsWeaponOrEmpty() then
+        -- a profile that excludes off-hand weapons wants a shield there
+        local p = ns.GetProfile(profileId)
+        local noOffHand = p and p.ignore and p.ignore.IsOffHand
+        if not noOffHand and CanDualWield() and not MainHandIs2H() and OffHandHoldsWeaponOrEmpty() then
             local oh = EquippedScore(profileId, 17)
             if oh == nil then return nil end
             local bOH = oh - HandExtra(profileId, info, "OH")

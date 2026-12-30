@@ -1,5 +1,9 @@
 # Patch notes – Destroza Upgrades
 
+## v2.15.1
+- Fixed: "Warrior Protection" (and other Warrior tank profiles) offered off-hand weapons instead of shields, because weapon DPS outscored every shield. Off-hand weapons are now excluded there. Existing profiles are changed once, unless you gave off-hand weapons a weight yourself.
+- Profiles that exclude off-hand weapons no longer compare one-handers with an empty off hand.
+
 ## v2.15.0
 - AH Upgrades: two marks in the list of a slot. SCORE = the biggest score increase, VALUE = the most score per gold, both within your max. price. One item can have both.
 - AH Upgrades: the offers are sorted by "Biggest score" by default. Existing settings are switched once; you can change it back under Sort.
