@@ -488,6 +488,30 @@ local function TypeFlag(classID, subclassID, equipLoc)
     end
 end
 
+-- Proc enchants as their average over a fight, by enchant effect. The rates are
+-- WoWSims Forever's (Crusader 1 PPM, Fiery Weapon 6, Lifestealing 4, Grand
+-- Sorcerer 7 %, Revelation 8 %, Insight 35 % with 45 s lockout). Swings and
+-- specials both proc, so Crusader, Fiery Weapon, Grand Sorcerer and Revelation
+-- use what the sim makes of them against a plain stat enchant, middle of all
+-- specs it covers. Slowing or cursing the target and slaying one kind of
+-- creature (Icy Chill, Unholy Weapon, Demonslaying) stay unrated.
+-- "note" is what the tooltip says.
+ns.ENCHANT_PROCS = {
+    [1900] = { stats = { Strength = 48 }, note = "+48 Strength (100 Strength, up about half of the time)" },
+    [803]  = { stats = { _dpsAdd = 3.2 }, note = "3.2 weapon DPS" },
+    [1898] = { stats = { _dpsAdd = 1.6 }, note = "1.6 weapon DPS (half of Fiery Weapon's damage)" },
+    [7942] = { stats = { SpellDamage = 30, Healing = 30 }, note = "+30 Spell Power" },
+    [8217] = { stats = { SpellDamage = 28, Healing = 28 }, note = "+28 Spell Power" },
+    -- 10 s of every ~50 s: a fifth of 200 Spirit
+    [8216] = { stats = { Spirit = 40 }, note = "+40 Spirit (a fifth of 200 Spirit)" },
+    -- 5 % of 5000 health, about three times a minute
+    [8721] = { stats = { Hp5 = 60 }, note = "60 health per 5 sec (three heals a minute at 5000 health)" },
+    -- one hit taken every 2 s, 5 s lockout
+    [8220] = { stats = { Hp5 = 19 }, note = "19 health per 5 sec (absorbed, for a tank)" },
+    [63]   = { stats = { Hp5 = 3 }, note = "3 health per 5 sec (absorbed, for a tank)" },
+    [44]   = { stats = { Hp5 = 0.5 }, note = "0.5 health per 5 sec (absorbed, for a tank)" },
+}
+
 local RETRIEVING = RETRIEVING_ITEM_INFO or "Retrieving item information"
 -- The base item of a random-suffix item ("... of the Bear") says this instead of its stats.
 local RANDOM_ENCHANT = ITEM_RANDOM_ENCHANT or "<Random enchantment>"
@@ -559,6 +583,13 @@ function ns.Parse(itemString)
         end
         -- Set bonuses and everything after them do not belong to the item itself.
         if left and left:find(" %(%d+/%d+%)$") then break end
+    end
+
+    -- A proc enchant ("Enchanted: Crusader"): its average.
+    local proc = ns.ENCHANT_PROCS[tonumber(itemString:match("^item:%-?%d+:(%d+)") or "")]
+    if proc then
+        ench = {}
+        for st, v in pairs(proc.stats) do ench[st] = v end
     end
 
     -- Fallback: GetItemStats for stats the tooltip did not name. Asked for the

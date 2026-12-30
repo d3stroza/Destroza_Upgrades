@@ -42,7 +42,7 @@ local ARCANA = {
       lines = { "Equip: Increases your chance to dodge an attack by 1%." } },        -- Protection
     -- Burning Steppes: lesser arcanums (tradeable, also on the AH), 30 gold each
     { item = 11642, libram = 11733, giver = MATHREDIS, gold = 300000, tradeable = true,
-      mats = { { BD, 1 }, { 8411, 1 }, { 11952, 4 } }, lines = { "+100 Health" } },  -- Constitution
+      mats = { { BD, 1 }, { 8411, 1 }, { 11952, 4 } }, lines = { "+150 Health" } },  -- Constitution (150 on Forever)
     { item = 11643, libram = 11734, giver = MATHREDIS, gold = 300000, tradeable = true,
       mats = { { BD, 1 }, { 11564, 4 }, { 11753, 1 } }, lines = { "+125 Armor" } },  -- Tenacity
     { item = 11644, libram = 11736, giver = MATHREDIS, gold = 300000, tradeable = true,
@@ -56,6 +56,28 @@ for _, id in ipairs({ 11645, 11646, 11647, 11648, 11649 }) do
     ARCANA[#ARCANA + 1] = { item = id, libram = 11737, giver = MATHREDIS, gold = 300000, tradeable = true,
         mats = { { BD, 1 }, { 11563, 4 }, { 11951, 4 } }, voracity = true }
 end
+-- Armor kits and shield spikes: one item, used on the gear. They take the place
+-- of the enchant.
+local KIT_SLOTS, SHIELD_SLOT = { [5] = true, [7] = true, [8] = true, [10] = true }, { [17] = true }
+for _, k in ipairs({
+    { 279258, 8719, "+4 Defense", "+10 Stamina" },         -- Wild Leather Armor Kit
+    { 252488, 8491, "+10 Attack Power", "+40 Armor" },     -- Forceful Rugged Armor Kit
+    { 252487, 8492, "+6 Spell Damage", "+40 Armor" },      -- Mystic Rugged Armor Kit
+    { 15564, 8490, "+5 Stamina", "+40 Armor" },            -- Rugged Armor Kit
+    { 252463, 8488, "+8 Attack Power", "+32 Armor" },      -- Forceful Thick Armor Kit
+    { 252462, 8489, "+5 Spell Damage", "+32 Armor" },      -- Mystic Thick Armor Kit
+    { 8173, 8487, "+4 Stamina", "+32 Armor" },             -- Thick Armor Kit
+    { 12645, 1704, block = 25 },                           -- Thorium Shield Spike (20-30)
+    { 7967, 463, block = 18 },                             -- Mithril Shield Spike (16-20)
+    { 6042, 43, block = 10 },                              -- Iron Shield Spike (8-12)
+}) do
+    ARCANA[#ARCANA + 1] = { item = k[1], effect = k[2], kit = true, shield = k.block and true or nil,
+        slots = k.block and SHIELD_SLOT or KIT_SLOTS,
+        lines = k.block and { ("Equip: Deals %d damage every time you block."):format(k.block) } or { k[3], k[4] } }
+end
+-- enchant effect of each arcanum
+local ARC_EFFECT = { [18329] = 2543, [18330] = 2544, [18331] = 2545, [11642] = 1503, [11643] = 1504, [11644] = 1505,
+    [11645] = 1506, [11646] = 1507, [11647] = 1508, [11648] = 1509, [11649] = 1510, [11622] = 1483 }
 local ARC_BY_ITEM = {}
 for _, a in ipairs(ARCANA) do ARC_BY_ITEM[a.item] = a end
 local ARC_SLOTS = { [1] = true, [7] = true }
@@ -137,6 +159,29 @@ end
 local function EnchantID(link)
     local e = link and link:match("item:%d+:(%d*)")
     return tonumber(e) or 0
+end
+
+-- enchant effect of a choice (the ID its item link carries afterwards)
+local function ChoiceEffect(e)
+    if e.kind == "arc" then
+        local a = ARC_BY_ITEM[e.id]
+        return a and a.effect or ARC_EFFECT[e.id]
+    end
+    return ns.ENCHANT_EFFECT[e.id]
+end
+
+local TIER_TEXT = { [2] = "|cff40ff40BiS|r", [1] = "|cffffd100fine|r", [0] = "|cffff6060off-spec|r" }
+-- 2 = BiS, 1 = fine, 0 = does not fit the spec, nil = no list or an enchant it
+-- does not know
+local function Tier(list, effect)
+    if not list or not effect or effect == 0 then return nil end
+    if list[effect] then return list[effect] end
+    if not E.known then
+        E.known = {}
+        for _, eff in pairs(ns.ENCHANT_EFFECT) do E.known[eff] = true end
+        for _, a in ipairs(ARCANA) do E.known[a.effect or ARC_EFFECT[a.item] or 0] = true end
+    end
+    return E.known[effect] and ns.BIS_BAD or nil
 end
 
 -------------------------------------------------------------------------------
@@ -221,6 +266,10 @@ local function ChoiceNeeds(e)
     end
     if e.kind == "arc" then
         local a = ARC_BY_ITEM[e.id]
+        if a.kit then
+            needs[a.item] = 1
+            return needs, 0
+        end
         if a.tradeable and Market(a.item) then
             -- a lesser arcanum on the AH: compare with the libram turn-in
             local turnIn = (a.gold or 0) + (Market(a.libram) or math.huge)
@@ -264,8 +313,13 @@ local function Choices(slot, link)
     for spell in pairs(ns.EnchantSpells()) do
         if ns.EnchantFits(spell, link) then out[#out + 1] = { kind = "spell", id = spell } end
     end
-    if ARC_SLOTS[slot] then
-        for _, a in ipairs(ARCANA) do out[#out + 1] = { kind = "arc", id = a.item } end
+    local shield = select(4, C_Item.GetItemInfoInstant(link)) == "INVTYPE_SHIELD"
+    -- armor kits ask for a level and an item level: offered at 60 only
+    local kits = (UnitLevel("player") or 1) >= ns.MAX_LEVEL
+    for _, a in ipairs(ARCANA) do
+        if (a.slots or ARC_SLOTS)[slot] and (shield or not a.shield) and (kits or not a.kit or a.shield) then
+            out[#out + 1] = { kind = "arc", id = a.item }
+        end
     end
     return out
 end
@@ -386,8 +440,11 @@ function E.Shop()
 end
 
 -------------------------------------------------------------------------------
---  "Best for my profile": per slot the choice with the highest score
+--  "Best for my profile": the BiS list of the profile's spec (the same as in
+--  Raid Breakdown); among several BiS enchants the one with the highest score.
+--  Slots without a list, and characters below 60: the highest score.
 -------------------------------------------------------------------------------
+local RUN_SPEED = 8737   -- Enchant Boots - Speed: always the pick for the boots
 function E.Best()
     local changed = 0
     for _, slot in ipairs(SLOTS) do
@@ -396,18 +453,39 @@ function E.Best()
             local cur = CurrentScore(slot, link)
             local bare = ns.ItemString(link)
             local best, bestS, bestCost
-            for _, e in ipairs(Choices(slot, link)) do
+            local choices, list = Choices(slot, link), ns.BisFor(Profile(), slot, link)
+            local bis = {}
+            for i = #choices, 1, -1 do
+                local eff = ChoiceEffect(choices[i])
+                if ns.ENCHANT_LATER[eff] then
+                    table.remove(choices, i)
+                elseif list and Tier(list, eff) == ns.BIS_BEST then
+                    bis[#bis + 1] = choices[i]
+                end
+            end
+            if #bis == 0 then list = nil else choices = bis end
+            local have = list and Tier(list, EnchantID(link)) == ns.BIS_BEST
+            for _, e in ipairs(have and {} or choices) do
                 local s = ChoiceScore(e, bare)
-                if type(s) == "number" and s > 0 then
+                if list then
+                    -- on the list, so it counts even without a score
+                    s = type(s) == "number" and s or 0
+                    if ChoiceEffect(e) == RUN_SPEED then s = math.huge end
+                end
+                if type(s) == "number" and (s > 0 or list) then
                     local cost = NeedsCost(ChoiceNeeds(e))
-                    if not bestS or s > bestS + 1e-6 or (math.abs(s - bestS) < 1e-6 and cost < bestCost) then
+                    if not bestS or s > bestS + 1e-6 or ((s == bestS or math.abs(s - bestS) < 1e-6) and cost < bestCost) then
                         best, bestS, bestCost = e, s, cost
                     end
                 end
             end
-            if best and (type(cur) ~= "number" or bestS > cur + 1e-6) then
+            if best and (list or type(cur) ~= "number" or bestS > cur + 1e-6) then
                 Plan()[slot] = { kind = best.kind, id = best.id, was = EnchantID(link) }
                 changed = changed + 1
+            else
+                -- nothing better: an older pick that is not on the gear goes
+                local p = Plan()[slot]
+                if p and (EnchantID(link) == 0 or EnchantID(link) == (p.was or 0)) then Plan()[slot] = nil end
             end
         end
     end
@@ -419,7 +497,7 @@ end
 -------------------------------------------------------------------------------
 --  Page
 -------------------------------------------------------------------------------
-local page, scroll, rows, foot, matList, profileBtn
+local page, scroll, rows, foot, matList, profileBtn, bisBtn
 local picker
 
 local function Fmt(v)
@@ -531,7 +609,9 @@ local function PaintRow(r, slot)
     local hex = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] and ITEM_QUALITY_COLORS[q].hex or "|cffffffff"
     r.item:SetText("|cff6b6b70" .. SLOT_NAME[slot] .. "|r  " .. hex .. (name or "...") .. "|r")
     local cur = CurrentEnchantText(slot, link)
-    r.cur:SetText(cur and cur or "|cff6b6b70no enchant|r")
+    local list = ns.BisFor(Profile(), slot, link)
+    local tier = Tier(list, EnchantID(link))
+    r.cur:SetText(cur and ((tier and TIER_TEXT[tier] .. "  " or "") .. cur:gsub("^Enchanted: ", "")) or "|cff6b6b70no enchant|r")
     local cs = CurrentScore(slot, link)
     r.curScore:SetText(Fmt(cs))
     local choices = Choices(slot, link)
@@ -544,7 +624,8 @@ local function PaintRow(r, slot)
     end
     if plan then
         local done = EnchantID(link) ~= 0 and EnchantID(link) ~= (plan.was or 0)
-        r.pick:SetLabel((done and "|cff40ff40done:|r " or "") .. ShortName(plan))
+        local pt = Tier(list, ChoiceEffect(plan))
+        r.pick:SetLabel((done and "|cff40ff40done:|r " or "") .. (pt and TIER_TEXT[pt] .. "  " or "") .. ShortName(plan))
         local s = ChoiceScore(plan, ns.ItemString(link))
         local gain = (type(s) == "number" and type(cs) == "number") and (s - cs) or nil
         r.newScore:SetText(Fmt(s) .. (gain and (gain > 0 and (" |cff40ff40+" .. Fmt(gain) .. "|r") or "") or ""))
@@ -642,6 +723,7 @@ function E.Refresh()
     foot.buy:SetText(t.buy > 0 and W.Money(t.buy) or "|cff50e050nothing|r")
     foot.loot:SetText(t.loot > 0 and ("|cffff9933%d to loot yourself (not counted)|r"):format(t.loot) or "")
     profileBtn:Refresh()
+    bisBtn:Refresh()
     PaintMats(t)
     if picker and picker:IsShown() and picker.row then E.PaintPicker() end
     if E.mini and E.mini:IsShown() then E.PaintMini() end
@@ -663,14 +745,20 @@ local function PickerRows(row)
     local link = row.link
     local bare = ns.ItemString(link)
     local cur = CurrentScore(row.slotID, link)
+    local list = ns.BisFor(Profile(), row.slotID, link)
     local out = {}
     for _, e in ipairs(Choices(row.slotID, link)) do
         local s = ChoiceScore(e, bare)
         local cost, loot = NeedsCost(ChoiceNeeds(e))
+        local eff = ChoiceEffect(e)
         out[#out + 1] = { e = e, score = s, cost = cost, loot = #loot > 0, name = ShortName(e),
+            tier = Tier(list, eff), later = ns.ENCHANT_LATER[eff], proc = ns.ENCHANT_PROCS[eff],
             gain = (type(s) == "number" and type(cur) == "number") and s - cur or nil }
     end
     table.sort(out, function(a, b)
+        if (a.later or false) ~= (b.later or false) then return not a.later end
+        local ta, tb = a.tier or 0, b.tier or 0
+        if ta ~= tb then return ta > tb end
         local sa = type(a.score) == "number" and a.score or -1
         local sb = type(b.score) == "number" and b.score or -1
         if sa ~= sb then return sa > sb end
@@ -726,6 +814,8 @@ local function BuildPicker()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             local e = self.data.e
             if e.kind == "arc" then GameTooltip:SetItemByID(e.id) else GameTooltip:SetSpellByID(e.id) end
+            if self.data.proc then GameTooltip:AddLine("Proc: scored as its average over a fight, " .. self.data.proc.note .. ".", 0.6, 0.9, 1, true) end
+            if self.data.later then GameTooltip:AddLine("Not in the game yet.", 1, 0.6, 0.2, true) end
             if self.data.loot then GameTooltip:AddLine("Some parts are soulbound: loot them yourself (not in the cost).", 1, 0.6, 0.2, true) end
             GameTooltip:Show()
         end)
@@ -759,7 +849,7 @@ function E.PaintPicker()
             l.mark:SetVertexColor(ar, ag, ab)
             l.mark:SetShown(isPick and true or false)
             l.icon:SetTexture(d.e.kind == "arc" and ItemIcon(d.e.id) or 136244)
-            l.name:SetText(d.name)
+            l.name:SetText((d.later and "|cff6b6b70later|r  " or d.tier and TIER_TEXT[d.tier] .. "  " or "") .. d.name)
             l.score:SetText(Fmt(d.score) .. (d.gain and d.gain > 0 and (" |cff40ff40+" .. Fmt(d.gain) .. "|r") or ""))
             l.cost:SetText(W.Money(d.cost) .. (d.loot and " |cffff9933*|r" or ""))
             l.per:SetText((type(d.score) == "number" and d.cost > 0) and Fmt(d.score / (d.cost / 10000)) or "")
@@ -818,12 +908,44 @@ function E.Build(parent)
     profileBtn:SetPoint("TOPLEFT", 10, -8)
     local best = W.Button(page, "Best for my profile", 140, 22, function() E.Best() end, true)
     best:SetPoint("LEFT", profileBtn, "RIGHT", 8, 0)
-    W.Tooltip(best, "Best for my profile", "Picks for every slot the enchant with the highest score for this profile, when it beats the one you have.")
+    W.Tooltip(best, "Best for my profile", "Picks a BiS enchant for every slot that has none (the BiS list to the right). Among several the one with the highest score; run speed for the boots. Without a list, or below level 60, simply the highest score.")
     local clear = W.Button(page, "Clear", 70, 22, function()
         wipe(Plan()); E.Refresh()
     end)
     clear:SetPoint("LEFT", best, "RIGHT", 6, 0)
     W.Tooltip(clear, "Clear", "Forget every picked enchant.")
+    local function SpecLabel(spec)
+        local cls, tree = spec:match("^(%S+) (.+)$")
+        return cls:sub(1, 1) .. cls:sub(2):lower() .. " " .. tree
+    end
+    bisBtn = W.Dropdown(page, 170, function()
+        if (UnitLevel("player") or 1) < ns.MAX_LEVEL then return "|cff6b6b70BiS list: from level 60|r" end
+        local spec = ns.BisSpec(Profile())
+        return "BiS: " .. (spec and SpecLabel(spec) or "|cff6b6b70none|r")
+    end, function()
+        local id = Profile()
+        local p = ns.GetProfile(id)
+        if not p then return {} end
+        local function Set(v) return function() p.bisSpec = v; E.Refresh() end end
+        local auto = ns.AutoBisSpec(id)
+        local items = {
+            { text = "From the profile's name (" .. (auto and SpecLabel(auto) or "none") .. ")", checked = p.bisSpec == nil, func = Set(nil) },
+            { text = "None, only the score", checked = p.bisSpec == "none", func = Set("none") },
+        }
+        local specs = {}
+        for spec in pairs(ns.ENCHANT_BIS) do
+            if spec:match("^%S+") == (p.class or ns.PlayerClass()) then specs[#specs + 1] = spec end
+        end
+        table.sort(specs)
+        for _, spec in ipairs(specs) do
+            items[#items + 1] = { text = SpecLabel(spec), checked = p.bisSpec == spec, func = Set(spec) }
+        end
+        return items
+    end)
+    bisBtn:SetPoint("LEFT", clear, "RIGHT", 6, 0)
+    W.Tooltip(bisBtn, "BiS list", "The BiS enchants of this spec, the same lists as in Destroza Raid Breakdown. "
+        .. TIER_TEXT[2] .. " = as good as it gets, " .. TIER_TEXT[1] .. " = there is better, " .. TIER_TEXT[0]
+        .. " = counts as missing. Saved with the profile.\nData: " .. ns.ENCHANT_BIS_SOURCE)
     local mini = W.Button(page, "Mini view", 90, 22, function() E.ShowMini() end)
     mini:SetPoint("TOPRIGHT", -10, -8)
     W.Tooltip(mini, "Mini view", "A small checklist of the picked enchants and their materials. Closes this window.")

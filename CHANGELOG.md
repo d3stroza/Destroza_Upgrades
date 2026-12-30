@@ -1,5 +1,13 @@
 # Patch notes – Destroza Upgrades
 
+## v2.16.0
+- Enchants tab: BiS lists per spec, the same ones Destroza Raid Breakdown uses (both are made from one data file, simulated with WoWSims Forever). Your enchants and the ones you can pick are marked BiS, fine or off-spec. Level 60 only.
+- "Best for my profile" now goes by that list; among several BiS enchants it takes the one with the highest score. It leaves slots alone that already have a BiS enchant. The list follows the profile's name and can be changed (or switched off) in the new "BiS" menu.
+- Proc enchants have a score: Crusader (+48 Strength), Fiery Weapon, Lifestealing, Grand Sorcerer, Revelation, Insight, Recovery and Absorption count as their average over a fight. The tooltip in the enchant list says what each one counts as.
+- Armor kits (at level 60) and shield spikes can be picked.
+- Enchants that are not in the game yet are marked "later" and never picked by "Best for my profile".
+- Fixed: Lesser Arcanum of Constitution counted as 100 health instead of Forever's 150.
+
 ## v2.15.3
 - Fixed: many enchants already on your gear had a score of 0, because the addon only read "+5 Agility" and not "Stamina +9", "HP +150" or "Defense +4 and Stamina +10". Gains on the Enchants tab are now the real difference, and "Best for my profile" no longer suggests the enchant you already have. The same goes for "Count enchants on equipped items" and Naowh's enchant comparison.
 - Shield spikes ("Thorium Spike (20-30)") count as Damage on Block, with their average.

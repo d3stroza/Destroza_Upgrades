@@ -265,6 +265,12 @@ function ns.DumpEnchants()
     ns.Print(("Enchant dump: %d enchants, %d still loading. Wait a few seconds, then /reload."):format(total, waiting))
 end
 
+-- The proc entry of a recipe (Scoring.lua), nil for plain enchants.
+function ns.EnchantProc(spell)
+    local eff = ns.ENCHANT_EFFECT and ns.ENCHANT_EFFECT[spell]
+    return eff and ns.ENCHANT_PROCS[eff]
+end
+
 local descStats = {}      -- spell -> stats table (may be empty: not rated)
 local loadAsked = {}
 
@@ -272,6 +278,8 @@ local loadAsked = {}
 local function EnchantStats(spell)
     local c = descStats[spell]
     if c then return c end
+    local proc = ns.EnchantProc(spell)
+    if proc then descStats[spell] = proc.stats return proc.stats end
     local desc = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spell)
     if (not desc or desc == "") and GetSpellDescription then desc = GetSpellDescription(spell) end
     if not desc or desc == "" then
@@ -322,13 +330,13 @@ end
 -- The enchant's stats for one target item: flat weapon damage becomes DPS on
 -- the same stats that item's own DPS counts for.
 local function StatsFor(stats, target)
-    if not stats._wdmg then return stats end
+    if not stats._wdmg and not stats._dpsAdd then return stats end
     local info = ns.Parse(target.bare)
     local out = {}
-    for k, v in pairs(stats) do if k ~= "_wdmg" then out[k] = v end end
+    for k, v in pairs(stats) do if k ~= "_wdmg" and k ~= "_dpsAdd" then out[k] = v end end
     local speed = info and info.stats and info.stats.Speed
     if speed and speed > 0 then
-        local dps = stats._wdmg / speed
+        local dps = (stats._wdmg or 0) / speed + (stats._dpsAdd or 0)
         for k in pairs(info.stats) do
             if k:find("Dps$") then out[k] = (out[k] or 0) + dps end
         end
@@ -522,6 +530,68 @@ function ns.EnchantFits(spell, link)
     if not (data and link) then return false end
     local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
     return classID == data[1] and Bit(data[2], INVTYPE[equipLoc]) and Bit(data[3], subclassID)
+end
+
+-------------------------------------------------------------------------------
+--  BiS lists shared with Raid Breakdown (EnchantBiS.lua, generated)
+-------------------------------------------------------------------------------
+ns.BIS_BEST, ns.BIS_OK, ns.BIS_BAD = 2, 1, 0
+
+local bisParsed = {}   -- "SPEC:slot" -> { [effect] = tier }, false = no list
+local function BisList(spec, key)
+    local k = spec .. ":" .. key
+    local c = bisParsed[k]
+    if c == nil then
+        c = false
+        local text = ns.ENCHANT_BIS[spec] and ns.ENCHANT_BIS[spec][key]
+        if text then
+            c = {}
+            local best, ok = text:match("^([^|]*)|(.*)$")
+            for e in ok:gmatch("%d+") do c[tonumber(e)] = ns.BIS_OK end
+            for e in best:gmatch("%d+") do c[tonumber(e)] = ns.BIS_BEST end
+        end
+        bisParsed[k] = c
+    end
+    return c or nil
+end
+
+-- The spec whose list a profile uses: chosen by hand (p.bisSpec, "none" = no
+-- list), else read from its name ("Warrior Protection"). PvP, weapon skill
+-- and leveling profiles want something else and get none.
+function ns.AutoBisSpec(id)
+    local p = ns.GetProfile(id)
+    if not p or not p.name then return nil end
+    local name = p.name:lower()
+    for _, no in ipairs({ "pvp", "skill", "level", "sustain", "puller" }) do
+        if name:find(no, 1, true) then return nil end
+    end
+    local found
+    for spec in pairs(ns.ENCHANT_BIS) do
+        local cls, tree = spec:match("^(%S+) (.+)$")
+        if (p.class == cls or (not p.class and name:find(cls:lower(), 1, true)))
+            and name:find(tree:lower(), 1, true)
+            and (not found or #spec > #found) then found = spec end   -- "Holy Shock" before "Holy"
+    end
+    return found
+end
+function ns.BisSpec(id)
+    local p = ns.GetProfile(id)
+    if not p then return nil end
+    if p.bisSpec == "none" then return nil end
+    if p.bisSpec and ns.ENCHANT_BIS[p.bisSpec] then return p.bisSpec end
+    return ns.AutoBisSpec(id)
+end
+
+-- The list for a profile and an equipped item: { [effect] = tier }, or nil.
+-- The lists are made for raids: level 60 only.
+function ns.BisFor(id, slot, link)
+    if not link or (UnitLevel("player") or 1) < ns.MAX_LEVEL then return nil end
+    local spec = ns.BisSpec(id)
+    if not spec then return nil end
+    if slot == 16 and select(4, C_Item.GetItemInfoInstant(link)) == "INVTYPE_2HWEAPON" then
+        return BisList(spec, "2H") or BisList(spec, 16)
+    end
+    return BisList(spec, slot)
 end
 
 -- Every enchanting recipe Naowh knows the gear of.
