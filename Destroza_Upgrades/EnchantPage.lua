@@ -57,22 +57,30 @@ for _, id in ipairs({ 11645, 11646, 11647, 11648, 11649 }) do
         mats = { { BD, 1 }, { 11563, 4 }, { 11951, 4 } }, voracity = true }
 end
 -- Armor kits and shield spikes: one item, used on the gear. They take the place
--- of the enchant.
+-- of the enchant. Kits: { item, effect, stats, stats, character level, item level
+-- of the gear }; both levels are read from the game when it has them loaded.
 local KIT_SLOTS, SHIELD_SLOT = { [5] = true, [7] = true, [8] = true, [10] = true }, { [17] = true }
 for _, k in ipairs({
-    { 279258, 8719, "+4 Defense", "+10 Stamina" },         -- Wild Leather Armor Kit
-    { 252488, 8491, "+10 Attack Power", "+40 Armor" },     -- Forceful Rugged Armor Kit
-    { 252487, 8492, "+6 Spell Damage", "+40 Armor" },      -- Mystic Rugged Armor Kit
-    { 15564, 8490, "+5 Stamina", "+40 Armor" },            -- Rugged Armor Kit
-    { 252463, 8488, "+8 Attack Power", "+32 Armor" },      -- Forceful Thick Armor Kit
-    { 252462, 8489, "+5 Spell Damage", "+32 Armor" },      -- Mystic Thick Armor Kit
-    { 8173, 8487, "+4 Stamina", "+32 Armor" },             -- Thick Armor Kit
+    { 279258, 8719, "+4 Defense", "+10 Stamina", 60, 45 },         -- Wild Leather Armor Kit
+    { 252488, 8491, "+10 Attack Power", "+40 Armor", 50, 45 },     -- Forceful Rugged Armor Kit
+    { 252487, 8492, "+6 Spell Damage", "+40 Armor", 50, 45 },      -- Mystic Rugged Armor Kit
+    { 15564, 8490, "+5 Stamina", "+40 Armor", 40, 35 },            -- Rugged Armor Kit
+    { 252463, 8488, "+8 Attack Power", "+32 Armor", 40, 35 },      -- Forceful Thick Armor Kit
+    { 252462, 8489, "+5 Spell Damage", "+32 Armor", 40, 35 },      -- Mystic Thick Armor Kit
+    { 8173, 8487, "+4 Stamina", "+32 Armor", 30, 25 },             -- Thick Armor Kit
+    { 252453, 8486, "+6 Attack Power", "+24 Armor", 30, 25 },      -- Forceful Heavy Armor Kit
+    { 252452, 8485, "+4 Spell Damage", "+24 Armor", 30, 25 },      -- Mystic Heavy Armor Kit
+    { 4265, 8484, "+3 Stamina", "+24 Armor", 20, 15 },             -- Heavy Armor Kit
+    { 252437, 8483, "+4 Attack Power", "+16 Armor", 15, 10 },      -- Forceful Medium Armor Kit
+    { 252436, 8482, "+2 Spell Damage", "+16 Armor", 15, 10 },      -- Mystic Medium Armor Kit
+    { 2313, 8481, "+2 Stamina", "+16 Armor", 5, 1 },               -- Medium Armor Kit
+    { 2304, 15, "+1 Stamina", "+8 Armor", 1, 1 },                  -- Light Armor Kit
     { 12645, 1704, block = 25 },                           -- Thorium Shield Spike (20-30)
     { 7967, 463, block = 18 },                             -- Mithril Shield Spike (16-20)
     { 6042, 43, block = 10 },                              -- Iron Shield Spike (8-12)
 }) do
     ARCANA[#ARCANA + 1] = { item = k[1], effect = k[2], kit = true, shield = k.block and true or nil,
-        slots = k.block and SHIELD_SLOT or KIT_SLOTS,
+        slots = k.block and SHIELD_SLOT or KIT_SLOTS, level = k[5], gearLevel = k[6],
         lines = k.block and { ("Equip: Deals %d damage every time you block."):format(k.block) } or { k[3], k[4] } }
 end
 -- enchant effect of each arcanum
@@ -338,17 +346,38 @@ end
 -------------------------------------------------------------------------------
 --  The choices for one slot
 -------------------------------------------------------------------------------
+-- The levels an armor kit asks for: of the character and of the gear.
+local function KitLevels(a)
+    if not a.read then
+        local need = select(5, C_Item.GetItemInfo(a.item))
+        if need then
+            a.read = true
+            a.level = need
+            for _, l in ipairs(E.TooltipLines("SetItemByID", a.item)) do
+                local g = l.text:match("items? level (%d+)") or l.text:match("item level (%d+)")
+                if g and l.text:find("^Use:") then a.gearLevel = tonumber(g) break end
+            end
+        end
+    end
+    return a.level or 1, a.gearLevel or 1
+end
+local function KitFits(a, link)
+    local level, gear = KitLevels(a)
+    if (UnitLevel("player") or 1) < level then return false end
+    local ilvl = C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link) or select(4, C_Item.GetItemInfo(link))
+    return not ilvl or ilvl >= gear
+end
+
 local function Choices(slot, link)
     local out = {}
     if not link then return out end
     for spell in pairs(ns.EnchantSpells()) do
-        if ns.EnchantFits(spell, link) then out[#out + 1] = { kind = "spell", id = spell } end
+        local proc = ns.EnchantProc(spell)
+        if ns.EnchantFits(spell, link) and not (proc and proc.mana and not ns.HasMana()) then out[#out + 1] = { kind = "spell", id = spell } end
     end
     local shield = select(4, C_Item.GetItemInfoInstant(link)) == "INVTYPE_SHIELD"
-    -- armor kits ask for a level and an item level: offered at 60 only
-    local kits = (UnitLevel("player") or 1) >= ns.MAX_LEVEL
     for _, a in ipairs(ARCANA) do
-        if (a.slots or ARC_SLOTS)[slot] and (shield or not a.shield) and (kits or not a.kit or a.shield) then
+        if (a.slots or ARC_SLOTS)[slot] and (shield or not a.shield) and (not a.kit or a.shield or KitFits(a, link)) then
             out[#out + 1] = { kind = "arc", id = a.item }
         end
     end
@@ -378,6 +407,8 @@ local function TooltipLines(setter, ...)
     return out
 end
 local curCache = {}
+E.TooltipLines = TooltipLines
+
 local function CurrentEnchantText(slot, link)
     local key = link
     if curCache[key] ~= nil then return curCache[key] end
@@ -748,6 +779,7 @@ local function PaintMats(t)
 end
 
 function E.Refresh()
+    if ns.UpdateProcHealth() then ns.WipeParsed() end
     if not (page and page:IsVisible()) then
         if E.mini and E.mini:IsShown() then E.PaintMini() end
         return

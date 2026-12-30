@@ -1,5 +1,10 @@
 # Patch notes – Destroza Upgrades
 
+## v2.16.3
+- Armor kits show up from the character level they ask for, and only on gear with the item level they need (before: all of them at level 60 only). The Light, Medium and Heavy kits were added.
+- Recovery is scored with the health your character has now instead of 5000.
+- Insight is no longer offered to warriors and rogues, who have no mana.
+
 ## v2.16.2
 - Enchants tab: "New enchant" now shows the enchant that is on the gear until you pick another one, instead of "keep current".
 - Fixed: a picked enchant counted as done as soon as any enchant was put on the item, and one that was already on the gear still asked for materials. It now compares with the real enchant; a pick is dropped when you put something else on that item.

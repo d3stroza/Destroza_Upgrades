@@ -502,15 +502,38 @@ ns.ENCHANT_PROCS = {
     [1898] = { stats = { _dpsAdd = 1.6 }, note = "1.6 weapon DPS (half of Fiery Weapon's damage)" },
     [7942] = { stats = { SpellDamage = 30, Healing = 30 }, note = "+30 Spell Power" },
     [8217] = { stats = { SpellDamage = 28, Healing = 28 }, note = "+28 Spell Power" },
-    -- 10 s of every ~50 s: a fifth of 200 Spirit
-    [8216] = { stats = { Spirit = 40 }, note = "+40 Spirit (a fifth of 200 Spirit)" },
-    -- 5 % of 5000 health, about three times a minute
-    [8721] = { stats = { Hp5 = 60 }, note = "60 health per 5 sec (three heals a minute at 5000 health)" },
+    -- 10 s of every ~50 s: a fifth of 200 Spirit. mana = nothing for a class without
+    [8216] = { mana = true, stats = { Spirit = 40 }, note = "+40 Spirit (a fifth of 200 Spirit)" },
+    -- 5 % of the character's health, about three times a minute (UpdateProcHealth)
+    [8721] = { stats = { Hp5 = 0 }, note = "" },
     -- one hit taken every 2 s, 5 s lockout
     [8220] = { stats = { Hp5 = 19 }, note = "19 health per 5 sec (absorbed, for a tank)" },
     [63]   = { stats = { Hp5 = 3 }, note = "3 health per 5 sec (absorbed, for a tank)" },
     [44]   = { stats = { Hp5 = 0.5 }, note = "0.5 health per 5 sec (absorbed, for a tank)" },
 }
+
+local function PlayerMax(fn, ...)
+    local v = fn and fn("player", ...)
+    if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+    return tonumber(v)
+end
+-- Warriors and rogues have no mana at all.
+function ns.HasMana()
+    local c = ns.PlayerClass()
+    return c ~= "WARRIOR" and c ~= "ROGUE"
+end
+-- Recovery heals a share of the health this character has now. Buffs move the
+-- health a little all the time: only a change of 5 % counts. True = changed.
+local procHealth
+function ns.UpdateProcHealth()
+    local hp = PlayerMax(UnitHealthMax)
+    if not hp or hp <= 0 or (procHealth and math.abs(hp - procHealth) < procHealth * 0.05) then return false end
+    procHealth = hp
+    local p = ns.ENCHANT_PROCS[8721]
+    p.stats.Hp5 = hp * 0.05 * 3 / 60 * 5
+    p.note = ("%.0f health per 5 sec (5 %% of your %d health, three times a minute)"):format(p.stats.Hp5, hp)
+    return true
+end
 
 local RETRIEVING = RETRIEVING_ITEM_INFO or "Retrieving item information"
 -- The base item of a random-suffix item ("... of the Bear") says this instead of its stats.
@@ -587,7 +610,8 @@ function ns.Parse(itemString)
 
     -- A proc enchant ("Enchanted: Crusader"): its average.
     local proc = ns.ENCHANT_PROCS[tonumber(itemString:match("^item:%-?%d+:(%d+)") or "")]
-    if proc then
+    if proc and not (proc.mana and not ns.HasMana()) then
+        if not procHealth then ns.UpdateProcHealth() end
         ench = {}
         for st, v in pairs(proc.stats) do ench[st] = v end
     end

@@ -279,7 +279,11 @@ local function EnchantStats(spell)
     local c = descStats[spell]
     if c then return c end
     local proc = ns.EnchantProc(spell)
-    if proc then descStats[spell] = proc.stats return proc.stats end
+    if proc then
+        ns.UpdateProcHealth()
+        descStats[spell] = (proc.mana and not ns.HasMana()) and {} or proc.stats
+        return descStats[spell]
+    end
     local desc = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spell)
     if (not desc or desc == "") and GetSpellDescription then desc = GetSpellDescription(spell) end
     if not desc or desc == "" then
