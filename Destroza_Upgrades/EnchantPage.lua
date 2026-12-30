@@ -628,7 +628,7 @@ local function PaintRow(r, slot)
         r.pick:SetLabel((done and "|cff40ff40done:|r " or "") .. (pt and TIER_TEXT[pt] .. "  " or "") .. ShortName(plan))
         local s = ChoiceScore(plan, ns.ItemString(link))
         local gain = (type(s) == "number" and type(cs) == "number") and (s - cs) or nil
-        r.newScore:SetText(Fmt(s) .. (gain and (gain > 0 and (" |cff40ff40+" .. Fmt(gain) .. "|r") or "") or ""))
+        r.newScore:SetText(Fmt(s) .. (gain and (gain > 0.05 and (" |cff40ff40+" .. Fmt(gain) .. "|r") or "") or ""))
         if done then
             r.cost:SetText("|cff40ff40on the gear|r")
         else
@@ -850,7 +850,7 @@ function E.PaintPicker()
             l.mark:SetShown(isPick and true or false)
             l.icon:SetTexture(d.e.kind == "arc" and ItemIcon(d.e.id) or 136244)
             l.name:SetText((d.later and "|cff6b6b70later|r  " or d.tier and TIER_TEXT[d.tier] .. "  " or "") .. d.name)
-            l.score:SetText(Fmt(d.score) .. (d.gain and d.gain > 0 and (" |cff40ff40+" .. Fmt(d.gain) .. "|r") or ""))
+            l.score:SetText(Fmt(d.score) .. (d.gain and d.gain > 0.05 and (" |cff40ff40+" .. Fmt(d.gain) .. "|r") or ""))
             l.cost:SetText(W.Money(d.cost) .. (d.loot and " |cffff9933*|r" or ""))
             l.per:SetText((type(d.score) == "number" and d.cost > 0) and Fmt(d.score / (d.cost / 10000)) or "")
             l:Show()

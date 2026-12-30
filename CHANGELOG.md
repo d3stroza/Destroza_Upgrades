@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.16.1
+- Fixed: a gain of "+0.0" could show next to an enchant you already have.
+
 ## v2.16.0
 - Enchants tab: BiS lists per spec, the same ones Destroza Raid Breakdown uses (both are made from one data file, simulated with WoWSims Forever). Your enchants and the ones you can pick are marked BiS, fine or off-spec. Level 60 only.
 - "Best for my profile" now goes by that list; among several BiS enchants it takes the one with the highest score. It leaves slots alone that already have a BiS enchant. The list follows the profile's name and can be changed (or switched off) in the new "BiS" menu.
