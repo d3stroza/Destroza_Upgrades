@@ -3,14 +3,14 @@
 so the addon and the website share one BiS list.
 
   python3 tools/enchant-bis.py                 reads the data from GitHub
-  python3 tools/enchant-bis.py ../raid-breakdown/data   reads a local copy
+  python3 tools/enchant-bis.py ../raid-breakdown        reads a local checkout
 
-The rules are enchStd() in Raid Breakdown's app.js with its default limits.
+The rules are enchStd() in Raid Breakdown's app.js; its default limits are read
+from there.
 """
 import json, os, re, sys, urllib.request
 
-RAW = "https://raw.githubusercontent.com/d3stroza/Raid-Breakdown/main/data/"
-BEST, OK, GAP = 80, 33, 1           # LIM_DEF.ench / LIM_DEF.enchGap in app.js
+RAW = "https://raw.githubusercontent.com/d3stroza/Raid-Breakdown/main/"
 SPEED, MINOR_SPEED = 8737, 911      # boots: +8 % is always best, +4 % always fine
 # Raid Breakdown's slot index -> inventory slot (18 = a two-hander in the main hand)
 SLOT = {"0": "1", "1": "2", "14": "15", "4": "5", "8": "9", "9": "10", "7": "8", "15": "16", "16": "17", "18": "2H"}
@@ -33,12 +33,17 @@ ARCANA = [2543, 2544, 2545, 1503, 1504, 1505, 1506, 1507, 1508, 1509, 1510, 1483
 def load(name):
     if len(sys.argv) > 1:
         with open(os.path.join(sys.argv[1], name), encoding="utf-8") as f:
-            return json.load(f)
+            return f.read()
     with urllib.request.urlopen(RAW + name, timeout=60) as r:
-        return json.load(r)
+        return r.read().decode("utf-8")
 
 
-ep, ench = load("enchant-ep.json"), load("enchants.json")
+ep, ench = json.loads(load("data/enchant-ep.json")), json.loads(load("data/enchants.json"))
+# the website's default limits: BiS from .. %, fine from .. %, or fewer than .. DPS behind
+limits = re.search(r"const LIM_DEF = \{.*?\bench: \[([\d.]+), ([\d.]+)\].*?\benchGap: \[([\d.]+),", load("app.js"))
+if not limits:
+    sys.exit("LIM_DEF not found in app.js")
+BEST, OK, GAP = map(float, limits.groups())
 names, spells = {}, {}
 for sid, name in ench["recipeNames"].items():
     e = ench["ench"].get(sid)

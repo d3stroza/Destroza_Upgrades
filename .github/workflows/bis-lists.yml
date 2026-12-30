@@ -1,0 +1,38 @@
+# Once a day: rebuilds the BiS lists from Raid Breakdown's enchant data. Only
+# when a list really changed it raises the version, writes the patch notes and
+# publishes a release. CurseForge stays manual (curseforge.yml).
+name: Update BiS lists
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency: bis-lists
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Rebuild the lists
+        run: python3 tools/enchant-bis.py
+      - name: Release when a list changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # a new simulation date alone is no change
+          if [ -z "$(git diff -I '^ns.ENCHANT_BIS_SOURCE' -- Destroza_Upgrades/EnchantBiS.lua)" ]; then
+            echo "The BiS lists are unchanged."; exit 0
+          fi
+          python3 tools/bump-bis.py
+          VERSION=$(grep -m1 '^## Version:' Destroza_Upgrades/Destroza_Upgrades.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "v$VERSION: BiS lists updated from Raid Breakdown"
+          git push origin HEAD:main
+          # a push made by a workflow starts no other workflow
+          gh workflow run release.yml --ref main
