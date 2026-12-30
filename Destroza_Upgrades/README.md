@@ -19,6 +19,8 @@ Pawn-style stat weights for **WoW Forever** (successor of EUI-StatWeights). Its 
 - Prices from **Naowh Forever** (the release's daily data plus your own scan) - works anywhere, not only at the Auction House.
 - Only items you can wear **now** that beat what you wear for the chosen profile.
 - **Effective** = AH price minus vendor value. **Per gold** = score gained per gold of effective cost.
+- Clicking a slot lists everything better than what you wear there, biggest score first. Marks: **SCORE** = biggest score increase, **VALUE** = most score per gold.
+- **Max.** price counts for each item on its own, not for all slots together.
 - Slot border **green** = among the best third, **amber** = an upgrade. Middle: what pays off most.
 - Clicking an offer with the Auction House open searches it there. **Shopping list at the AH** goes through the best slots one by one.
 - **Check random bonus** (Auction House only): items like "... of the Bear" are searched live and every variant is scored (marked with *).

@@ -13,6 +13,8 @@
 --   * Random-suffix items ("... of the Bear") carry no stats on their own:
 --     they are left out of the list and checked live at the Auction House
 --     ("Check random bonus"), each variant with its real stats.
+--   * Clicking a slot lists everything better than what you wear there, with
+--     two marks: SCORE = biggest gain, VALUE = most score per gold.
 --   * Clicking an offer while the Auction House is open searches it there.
 
 local ADDON_NAME, ns = ...
@@ -722,6 +724,40 @@ local COLS = {
     { key = "value", title = "per gold",  x = 492, w = 64 },
 }
 
+-- The two marks in the list of a slot. MARKS_AT = right edge of the name column.
+local MARK_W, MARKS_AT = 42, 218
+local MARKS = {
+    { key = "score", text = "SCORE", r = 0.25, g = 0.82, b = 0.5, tip = "Biggest score increase for this slot" },
+    { key = "value", text = "VALUE", r = 1, g = 0.82, b = 0, tip = "Best value for this slot: most score per gold" },
+}
+local function PaintMarks(r, marks)
+    r.marks = marks
+    local x = MARKS_AT
+    for i = #MARKS, 1, -1 do
+        local t = r.tags[MARKS[i].key]
+        local on = marks and marks[MARKS[i].key] or false
+        t:SetShown(on)
+        if on then
+            t:ClearAllPoints()
+            t:SetPoint("RIGHT", r, "LEFT", x, 0)
+            x = x - MARK_W - 3
+        end
+    end
+    r.cells.name:SetWidth(x - 22)
+end
+-- offer -> { score = true, value = true } for the two best of a list
+local function BestMarks(list)
+    local gain, value
+    for _, o in ipairs(list) do
+        if not gain or o.gain > gain.gain or (o.gain == gain.gain and o.eff < gain.eff) then gain = o end
+        if not value or o.value > value.value then value = o end
+    end
+    local out = {}
+    if gain then out[gain] = { score = true } end
+    if value then out[value] = out[value] or {}; out[value].value = true end
+    return out
+end
+
 local function OfferRow(parent, i)
     local r = offerRows[i]
     if r then return r end
@@ -742,6 +778,20 @@ local function OfferRow(parent, i)
         t:SetWidth(col.w)
         r.cells[col.key] = t
     end
+    r.cells.name:SetWordWrap(false)
+    -- marks right of the name: biggest score, best value
+    r.tags = {}
+    for _, m in ipairs(MARKS) do
+        local t = CreateFrame("Frame", nil, r, "BackdropTemplate")
+        t:SetSize(MARK_W, 14)
+        W.Backdrop(t, { m.r * 0.25, m.g * 0.25, m.b * 0.25, 1 }, { m.r, m.g, m.b, 1 })
+        t.text = W.Text(t, 9)
+        t.text:SetPoint("CENTER", 0, 0)
+        t.text:SetText(m.text)
+        t.text:SetTextColor(m.r, m.g, m.b)
+        t:Hide()
+        r.tags[m.key] = t
+    end
     r:SetScript("OnClick", function(self)
         local o = self.offer
         if not o then return end
@@ -758,6 +808,9 @@ local function OfferRow(parent, i)
         if not self.offer then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(self.offer.itemString)
+        for _, m in ipairs(MARKS) do
+            if self.marks and self.marks[m.key] then GameTooltip:AddLine(m.tip, m.r, m.g, m.b) end
+        end
         GameTooltip:AddLine(AHOpen() and "Click: search at the Auction House" or "Shift-click: link in chat", 0.6, 0.8, 1)
         GameTooltip:Show()
     end)
@@ -789,7 +842,7 @@ local function ByWeaponType(list)
 end
 
 local function SortOffers(list)
-    local key = ns.Settings().ahSort or "value"
+    local key = ns.Settings().ahSort or "gain"
     local out = {}
     for i, o in ipairs(list or {}) do out[i] = o end
     table.sort(out, function(a, b)
@@ -1043,7 +1096,8 @@ function Render(light)
     PaintSuffixes()
 
     -- offers of the selected slot
-    if not (selected and state.offers[selected]) then selected = ranked[1] and ranked[1].slot or selected end
+    -- (a slot you clicked stays selected, even without an offer)
+    if not selected then selected = ranked[1] and ranked[1].slot end
     local list = SortOffers(selected and state.offers[selected])
     local byType = WEAPON_SLOT[selected] and WeaponSkillProfile()
     if byType then list = ByWeaponType(list) end
@@ -1060,6 +1114,7 @@ function Render(light)
         (byType and ("  |cff8cd9ffbest per weapon type|r") or "") ..
         (suffixFilter and ("  |cffffd200" .. suffixFilter .. "|r |cff9d9d9d(click it again to show all)|r") or ""))
     local sc = frame.offers
+    local marks = BestMarks(list)
     for i, o in ipairs(list) do
         local r = OfferRow(sc.child, i)
         r.offer = o
@@ -1070,6 +1125,7 @@ function Render(light)
         local typeTag = byType and o.typeFlag and TYPE_NAME[o.typeFlag]
         r.cells.name:SetText((typeTag and ("|cff8cd9ff" .. typeTag .. "|r  ") or "")
             .. Quality(o.quality) .. o.name .. "|r" .. (o.live and " |cff9d9d9d*|r" or ""))
+        PaintMarks(r, marks[o])
         r.cells.price:SetText(W.Money(o.price))
         r.cells.sell:SetText(o.sell > 0 and W.Money(o.sell) or "|cff6b6b70-|r")
         r.cells.eff:SetText(o.eff == 0 and "|cff40d080free|r" or W.Money(o.eff))
@@ -1092,6 +1148,7 @@ function Render(light)
                 r:SetPoint("RIGHT", sc.child, "RIGHT", -6, 0)
                 r.icon:SetTexture(c.tex)
                 r.cells.name:SetText("|cff9d9d9d" .. c.name .. " (random bonus)|r")
+                PaintMarks(r, nil)
                 r.cells.price:SetText(W.Money(c.price))
                 r.cells.sell:SetText("|cff6b6b70-|r")
                 r.cells.eff:SetText("|cff6b6b70-|r")
@@ -1103,6 +1160,15 @@ function Render(light)
     end
     for i = n + 1, #offerRows do offerRows[i]:Hide() end
     sc:SetContentHeight(n * 19)
+    local none = ""
+    if n == 0 and selected and state.scanned and not state.running then
+        local max, eff = PriceLimit()
+        none = suffixFilter and ("No upgrade " .. suffixFilter .. " for this slot.")
+            or max > 0 and ("Nothing better for this slot up to %s%s. A higher max. price may show more."):format(
+                W.Money(max), eff and " effective" or "")
+            or "Nothing better for this slot on the Auction House."
+    end
+    frame.offerNone:SetText(none)
 end
 
 -- Built as a page inside the main window (Window.lua: tab "AH Upgrades").
@@ -1152,18 +1218,19 @@ local function Create(parent)
                 func = function() s.ahMaxPrice = m; AH.MarkDirty() end }
         end
         return items
-    end, "Items above this limit are left out.")
+    end, "Items above this limit are left out. It counts for each item on its own, not for all slots together.")
     frame.priceDD:SetPoint("LEFT", frame.limitDD, "RIGHT", 4, 0)
     local ls = W.Text(body, 11, C.dim); ls:SetPoint("LEFT", frame.priceDD, "RIGHT", 14, 0); ls:SetText("Sort")
     local SORTS = { value = "Score per gold", gain = "Biggest score", price = "Cheapest" }
-    frame.sortDD = W.Dropdown(body, 110, function() return SORTS[ns.Settings().ahSort or "value"] end, function()
+    frame.sortDD = W.Dropdown(body, 110, function() return SORTS[ns.Settings().ahSort or "gain"] end, function()
         local items = {}
         for _, k in ipairs({ "value", "gain", "price" }) do
-            items[#items + 1] = { text = SORTS[k], checked = (ns.Settings().ahSort or "value") == k,
+            items[#items + 1] = { text = SORTS[k], checked = (ns.Settings().ahSort or "gain") == k,
                 func = function() ns.Settings().ahSort = k; Render() end }
         end
         return items
-    end, "Order of the offers below. The slots above always compare score per gold.")
+    end, "Order of the offers below. The slots above and \"Best value\" always compare score per gold.\n"
+        .. "Marks in the list: SCORE = biggest score increase, VALUE = most score per gold.")
     frame.sortDD:SetPoint("LEFT", ls, "RIGHT", 6, 0)
     frame.refresh = W.Button(body, "Recalculate", 96, 22, function() AH.Start() end)
     frame.refresh:SetPoint("TOPRIGHT", -12, -10)
@@ -1323,6 +1390,9 @@ local function Create(parent)
     frame.offers = W.Scroll(body)
     frame.offers:SetPoint("TOPLEFT", 12, offTop - 44)
     frame.offers:SetPoint("BOTTOMRIGHT", sb, "BOTTOMLEFT", -8, 0)
+
+    frame.offerNone = W.Text(body, 11, C.dim)
+    frame.offerNone:SetPoint("TOPLEFT", 14, offTop - 50)
 
     frame.status = W.Text(body, 11, C.dim)
     frame.status:SetPoint("BOTTOMLEFT", 12, 10)

@@ -221,7 +221,7 @@ local DEFAULT_SETTINGS = {
     ahMaxPrice = 20000,           -- AH Upgrades: max. price per item in copper (0 = no limit)
     ahLimitEff = false,           -- AH Upgrades: the max. price limits the effective cost instead
     ahProfile = nil,              -- AH Upgrades: profile id (nil = highest priority active profile)
-    ahSort = "value",             -- AH Upgrades offers: "value" (score per gold) | "gain" | "price"
+    ahSort = "gain",              -- AH Upgrades offers: "value" (score per gold) | "gain" | "price"
 }
 
 local db, cdb
@@ -252,6 +252,14 @@ local function InitDB()
     Migrate()
     DestrozaStatWeightsDB = DestrozaStatWeightsDB or {}
     db = DestrozaStatWeightsDB
+    -- 2.15: AH Upgrades sorts by the biggest score by default. Once, in the
+    -- settings and in every saved settings profile.
+    if not db.ahSortGain then
+        local function Gain(s) if type(s) == "table" and s.ahSort == "value" then s.ahSort = "gain" end end
+        Gain(db.settings)
+        for _, p in pairs(type(db.dzProfiles) == "table" and db.dzProfiles.list or {}) do Gain(p.settings) end
+        db.ahSortGain = true
+    end
     -- account-wide settings profiles: only the display settings, the stat profiles stay shared
     DestrozaProfiles.Init({ id = "statweights", title = "Destroza Upgrades", addon = ADDON_NAME,
         keys = { "settings" } }, db)

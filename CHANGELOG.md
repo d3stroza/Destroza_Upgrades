@@ -1,5 +1,11 @@
 # Patch notes – Destroza Upgrades
 
+## v2.15.0
+- AH Upgrades: two marks in the list of a slot. SCORE = the biggest score increase, VALUE = the most score per gold, both within your max. price. One item can have both.
+- AH Upgrades: the offers are sorted by "Biggest score" by default. Existing settings are switched once; you can change it back under Sort.
+- Clicking a slot without an offer now stays on that slot and says so, instead of jumping to another one.
+- The max. price tooltip says that the limit counts for each item on its own, not for all slots together.
+
 ## v2.14.2
 - Ratings counted 10x too high (or 14x for crit) on items whose tooltip line the addon did not read: the game's item stats give Forever's ratings in rating points (10 hit rating = 1%), the weights are per 1%. Hit, crit, haste, expertise, dodge, parry and block from the game's item stats are now turned into their percent first (points per 1% as Naowh's StatWeights reads them: hit/haste/expertise 10, crit 14, dodge 12, parry 15, block 5). Affects every profile.
 
