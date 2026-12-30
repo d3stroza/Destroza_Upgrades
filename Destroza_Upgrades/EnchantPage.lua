@@ -19,9 +19,9 @@ local C = W.C
 local E = {}
 ns.EnchantPage = E
 
-local SLOTS = { 1, 3, 15, 5, 9, 10, 6, 7, 8, 16, 17 }
+local SLOTS = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 16, 17 }
 local SLOT_NAME = {
-    [1] = "Head", [3] = "Shoulder", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+    [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
     [9] = "Wrist", [10] = "Hands", [15] = "Back", [16] = "Main Hand", [17] = "Off Hand",
 }
 local ROW_H = 30

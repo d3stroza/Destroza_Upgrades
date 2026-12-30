@@ -24,10 +24,10 @@ local INVTYPE = {
     INVTYPE_RANGEDRIGHT = 26,
 }
 -- equipment slots that can carry an armor / weapon enchant
-local ARMOR_SLOTS = { 1, 3, 5, 6, 7, 8, 9, 10, 15, 17 }
+local ARMOR_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 17 }
 local WEAPON_SLOTS = { 16, 17 }
 local SLOT_NAME = {
-    [1] = "Head", [3] = "Shoulder", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+    [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
     [9] = "Wrist", [10] = "Hands", [15] = "Back", [16] = "Main Hand", [17] = "Off Hand",
 }
 

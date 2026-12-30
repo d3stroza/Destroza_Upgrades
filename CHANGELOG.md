@@ -1,5 +1,9 @@
 # Patch notes – Destroza Upgrades
 
+## v2.15.2
+- Enchants tab: the Neck slot was missing. It now has its own row with Forever's necklace enchants (Strength, Agility, Spell Power, Healing Power, Deflection), and "Best for my profile", the materials and the mini view include it.
+- Naowh Professions: necklace enchants are compared with the necklace you wear, so they get upgrade arrows too.
+
 ## v2.15.1
 - Fixed: "Warrior Protection" (and other Warrior tank profiles) offered off-hand weapons instead of shields, because weapon DPS outscored every shield. Off-hand weapons are now excluded there. Existing profiles are changed once, unless you gave off-hand weapons a weight yourself.
 - Profiles that exclude off-hand weapons no longer compare one-handers with an empty off hand.
