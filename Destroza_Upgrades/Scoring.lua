@@ -504,7 +504,7 @@ ns.ENCHANT_PROCS = {
     [8217] = { stats = { SpellDamage = 28, Healing = 28 }, note = "+28 Spell Power" },
     -- 10 s of every ~50 s: a fifth of 200 Spirit. mana = nothing for a class without
     [8216] = { mana = true, stats = { Spirit = 40 }, note = "+40 Spirit (a fifth of 200 Spirit)" },
-    -- 5 % of the character's health, about three times a minute (UpdateProcHealth)
+    -- 5 % of the character's health per proc (UpdateProcHealth)
     [8721] = { stats = { Hp5 = 0 }, note = "" },
     -- one hit taken every 2 s, 5 s lockout
     [8220] = { stats = { Hp5 = 19 }, note = "19 health per 5 sec (absorbed, for a tank)" },
@@ -524,14 +524,18 @@ function ns.HasMana()
 end
 -- Recovery heals a share of the health this character has now. Buffs move the
 -- health a little all the time: only a change of 5 % counts. True = changed.
-local procHealth
+-- Procs a minute, 10 s lockout: against a raid boss from the front about every
+-- fifth swing is dodged or parried, ~15 s between procs. While leveling there is
+-- always something hitting back; seen in play it procs almost on cooldown, ~12 s.
+local procHealth, procRate
 function ns.UpdateProcHealth()
     local hp = PlayerMax(UnitHealthMax)
-    if not hp or hp <= 0 or (procHealth and math.abs(hp - procHealth) < procHealth * 0.05) then return false end
-    procHealth = hp
+    local rate = (UnitLevel("player") or 1) >= ns.MAX_LEVEL and 4 or 5
+    if not hp or hp <= 0 or (procHealth and rate == procRate and math.abs(hp - procHealth) < procHealth * 0.05) then return false end
+    procHealth, procRate = hp, rate
     local p = ns.ENCHANT_PROCS[8721]
-    p.stats.Hp5 = hp * 0.05 * 3 / 60 * 5
-    p.note = ("%.0f health per 5 sec (5 %% of your %d health, three times a minute)"):format(p.stats.Hp5, hp)
+    p.stats.Hp5 = hp * 0.05 * rate / 60 * 5
+    p.note = ("%.0f health per 5 sec (5 %% of your %d health, %d times a minute)"):format(p.stats.Hp5, hp, rate)
     return true
 end
 

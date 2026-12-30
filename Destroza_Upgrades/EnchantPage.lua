@@ -876,17 +876,35 @@ local function BuildPicker()
             picker:Hide()
             E.Refresh()
         end)
+        local function LastLine()
+            local fs = _G["GameTooltipTextLeft" .. (GameTooltip:NumLines() or 0)]
+            return fs and fs:GetText()
+        end
+        local function Notes(self)
+            if self.data.proc then GameTooltip:AddLine("Proc: scored as its average over a fight, " .. self.data.proc.note .. ".", 0.6, 0.9, 1, true) end
+            if self.data.later then GameTooltip:AddLine("Not in the game yet.", 1, 0.6, 0.2, true) end
+            if self.data.loot then GameTooltip:AddLine("Some parts are soulbound: loot them yourself (not in the cost).", 1, 0.6, 0.2, true) end
+            self.noted = LastLine()
+            GameTooltip:Show()
+        end
         l:SetScript("OnEnter", function(self)
             if not self.data then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             local e = self.data.e
             if e.kind == "arc" then GameTooltip:SetItemByID(e.id) else GameTooltip:SetSpellByID(e.id) end
-            if self.data.proc then GameTooltip:AddLine("Proc: scored as its average over a fight, " .. self.data.proc.note .. ".", 0.6, 0.9, 1, true) end
-            if self.data.later then GameTooltip:AddLine("Not in the game yet.", 1, 0.6, 0.2, true) end
-            if self.data.loot then GameTooltip:AddLine("Some parts are soulbound: loot them yourself (not in the cost).", 1, 0.6, 0.2, true) end
-            GameTooltip:Show()
+            Notes(self)
+            -- The game builds the tooltip again once the reagents are loaded and
+            -- drops added lines: put them back while the mouse is here.
+            if self.data.proc or self.data.later or self.data.loot then
+                self:SetScript("OnUpdate", function(s)
+                    if s.data and GameTooltip:IsOwned(s) and LastLine() ~= s.noted then Notes(s) end
+                end)
+            end
         end)
-        l:SetScript("OnLeave", GameTooltip_Hide)
+        l:SetScript("OnLeave", function(self)
+            self:SetScript("OnUpdate", nil)
+            GameTooltip:Hide()
+        end)
         picker.lines[i] = l
     end
     picker:EnableMouseWheel(true)

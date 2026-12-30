@@ -1,5 +1,9 @@
 # Patch notes – Destroza Upgrades
 
+## v2.16.4
+- Recovery was scored too low: it now counts 5 heals a minute while leveling and 4 at level 60 (before: 3).
+- Fixed: the tooltip line in the enchant list that says what a proc counts as disappeared once the game had loaded the reagents.
+
 ## v2.16.3
 - Armor kits show up from the character level they ask for, and only on gear with the item level they need (before: all of them at level 60 only). The Light, Medium and Heavy kits were added.
 - Recovery is scored with the health your character has now instead of 5000.
