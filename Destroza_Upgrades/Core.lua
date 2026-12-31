@@ -1666,6 +1666,8 @@ SlashCmdList.DESTROZASTATWEIGHTS = function(msg)
         if ns.DumpHoveredItem then ns.DumpHoveredItem() end
     elseif msg == "ah" then
         if ns.AH and ns.AH.Toggle then ns.AH.Toggle() end
+    elseif msg == "model" then
+        if ns.AH and ns.AH.ExplainModel then ns.AH.ExplainModel() end
     elseif msg:match("^explain") then
         if ns.AH and ns.AH.Explain then ns.AH.Explain(msg:match("^explain%s*(.*)$")) end
     elseif msg == "trace" then

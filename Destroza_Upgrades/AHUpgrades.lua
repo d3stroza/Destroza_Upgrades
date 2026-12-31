@@ -821,10 +821,12 @@ local function PaintSlot(b, ranked)
     local def = b.def
     local id, empty = GetInventorySlotInfo(def.slot)
     local tex = id and GetInventoryItemTexture("player", id)
-    b.tex:SetTexture(tex or empty)
-    b.tex:SetDesaturated(not tex)
     local tier = Tier(def.key, ranked)
     local o = BestOf(def.key)
+    -- "Upgrades": the item to buy instead of the one you wear
+    if o and o.tex and ns.Settings().ahModelNew ~= false then tex = o.tex end
+    b.tex:SetTexture(tex or empty)
+    b.tex:SetDesaturated(not tex)
     local border = C.line
     if tier == "hot" then border = { 0.12, 0.62, 0.46, 1 }
     elseif tier == "mid" then border = { 0.94, 0.62, 0.15, 1 } end
@@ -1328,16 +1330,33 @@ end
 -- slots you can see on the model; a ranged weapon would replace the main hand
 local ON_MODEL = { "HEAD", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "MAINHAND", "OFFHAND" }
 
+local HAND = { MAINHAND = "MAINHANDSLOT", OFFHAND = "SECONDARYHANDSLOT" }
+
+-- Puts the wanted items on. The model loads in its own time and drops what was
+-- put on before it was ready, so this runs a few times after each change.
 function AH.DressModel()
     local m = frame and frame.model
     if not m or not m.wants then return end
-    local wants = m.wants
-    m.wants = nil
-    for _, o in ipairs(wants) do
-        local _, link = C_Item.GetItemInfo(o.itemString)
-        pcall(m.TryOn, m, link or o.itemString)
+    m.results = {}
+    if #m.wants > 0 and m.SetSheathed then pcall(m.SetSheathed, m, false) end   -- weapons in the hands
+    for _, o in ipairs(m.wants) do
+        local ok, res = pcall(m.TryOn, m, "item:" .. o.id, HAND[o.slot])
+        if not ok or (res and res ~= 0) then
+            local _, link = C_Item.GetItemInfo(o.itemString)
+            if link then ok, res = pcall(m.TryOn, m, link) end
+        end
+        m.results[#m.results + 1] = (o.name or o.id) .. ": " .. (ok and "result " .. tostring(res) or "error " .. tostring(res))
     end
     m:SetFacing(m.facing)
+end
+
+-- /dsw model: what the game answered for each item on the model
+function AH.ExplainModel()
+    local m = frame and frame.model
+    if not m then ns.Print("No character model (open AH Upgrades first).") return end
+    ns.Print("Model: " .. #(m.wants or {}) .. " items wanted, ready: "
+        .. tostring(m.IsGeoReady and select(2, pcall(m.IsGeoReady, m))))
+    for _, t in ipairs(m.results or {}) do ns.Print("  " .. t) end
 end
 
 function AH.PaintModel()
@@ -1361,8 +1380,12 @@ function AH.PaintModel()
     if sig == m.sig then return end
     m.sig, m.wants = sig, wants
     m:SetUnit("player")
-    -- normally OnModelLoaded dresses it; this is for a model that was ready at once
-    C_Timer.After(0.2, AH.DressModel)
+    m.run = (m.run or 0) + 1
+    local run = m.run
+    if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, 0.8) end
+    for _, t in ipairs({ 0.05, 0.3, 0.8, 2 }) do
+        C_Timer.After(t, function() if m.run == run then AH.DressModel() end end)
+    end
 end
 
 -- Built as a page inside the main window (Window.lua: tab "AH Upgrades").
@@ -1470,26 +1493,15 @@ local function Create(parent)
         frame.model = m
         m:SetPoint("TOPLEFT")
         m:SetPoint("BOTTOMRIGHT", 0, 26)
-        m:EnableMouse(true)
+        m:EnableMouse(false)
         m.facing = 0.3
-        m:SetScript("OnMouseDown", function(self)
-            self.dragX = GetCursorPosition()
-            self:SetScript("OnUpdate", function(s)
-                local x = GetCursorPosition()
-                s.facing = s.facing + (x - s.dragX) * 0.012
-                s.dragX = x
-                s:SetFacing(s.facing)
-            end)
-        end)
-        m:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
-        m:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil); self.sig = nil end)
-        m:HookScript("OnModelLoaded", function() AH.DressModel() end)
+        m:SetScript("OnHide", function(self) self.sig = nil end)
         frame.modelBtns = {}
-        for i, d in ipairs({ { false, "Equipped", "What you wear now." },
-            { true, "Upgrades", "Your character with every item the slots show. Drag to turn." } }) do
+        for i, d in ipairs({ { false, "Equipped", "Your character and the slots show what you wear now." },
+            { true, "Upgrades", "Your character and the slots show the items to buy. Slots without an upgrade keep what you wear." } }) do
             local b = W.Button(mf, d[2], (MODEL_W - 3) / 2, 22, function()
                 ns.Settings().ahModelNew = d[1]
-                AH.PaintModel()
+                Render()
             end)
             b.new = d[1]
             b:SetPoint("BOTTOMLEFT", (i - 1) * ((MODEL_W - 3) / 2 + 3), 0)

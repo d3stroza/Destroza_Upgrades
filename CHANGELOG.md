@@ -1,5 +1,11 @@
 # Patch notes – Destroza Upgrades
 
+## v2.17.1
+
+- AH Upgrades: with "Upgrades" selected, the slots show the items to buy too, and the character puts them on again once its model has finished loading, weapons in hand. "Equipped" shows what you wear in both places.
+- The character no longer turns with the mouse and is a bit larger.
+- `/dsw model` lists what the game says about each item on the character, in case one does not show.
+
 ## v2.17.0
 
 AH Upgrades, reworked:
