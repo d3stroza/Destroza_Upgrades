@@ -376,7 +376,8 @@ local function Num(s)
     return tonumber((s:gsub(",", "")))
 end
 
-local function ParseLine(text, stats)
+local ParseLine
+function ParseLine(text, stats)
     -- Every stat line carries a number: names, flavor text, "Soulbound",
     -- "Binds when equipped" ... are skipped without trying a single pattern.
     if not text:find("%d") then return false end
@@ -402,6 +403,14 @@ local function ParseLine(text, stats)
             end
             return true
         end
+    end
+    -- Zone bonus behind an effect: "Deals 6 to 38 Nature damage every time you
+    -- block. Damage is doubled in swamps." The effect counts on its own; in the
+    -- right zone the tooltip already shows the higher number.
+    local effect = text:match("^(Equip: .-%.) [^%.]-[Dd]oubled [^%.]+%.$") or text:match("^(Equip: .-%.) [^%.]-[Tt]ripled [^%.]+%.$")
+    if effect and ParseLine(effect, stats) then
+        if ns.WatchZone then ns.WatchZone() end
+        return true
     end
     return false
 end
@@ -1094,6 +1103,14 @@ ev:RegisterEvent("SPELLS_CHANGED")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 pcall(ev.RegisterEvent, ev, "ITEM_DATA_LOAD_RESULT")
+-- An item with a zone bonus was read: its numbers change with the zone. Only
+-- from then on the zone is watched.
+local zoneWatched
+function ns.WatchZone()
+    if zoneWatched then return end
+    zoneWatched = true
+    ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+end
 ev:SetScript("OnEvent", function(_, event, a, success)
     if event == "PLAYER_EQUIPMENT_CHANGED" then
         wipe(equippedStrings); wipe(equippedScoreStrings)
@@ -1110,6 +1127,10 @@ ev:SetScript("OnEvent", function(_, event, a, success)
             ns.WipeUpgrades()
             if ns.RequestRefresh then ns.RequestRefresh() end
         end)
+    elseif event == "ZONE_CHANGED_NEW_AREA" then
+        -- the tooltip needs a moment to follow the new zone
+        C_Timer.After(1, function() ns.WipeParsed(); if ns.RequestRefresh then ns.RequestRefresh() end end)
+        return
     elseif event == "PLAYER_LEVEL_UP" then
         -- Mail / Plate / Dual Wield come within 5 levels of the trainer:
         -- what counts as wearable changes, so redo the upgrades.

@@ -1,5 +1,8 @@
 # Patch notes – Destroza Upgrades
 
+## v2.16.5
+- Fixed: effects with a zone bonus behind them were not counted at all, like the block damage of Unearthed Barrier ("Deals 6 to 38 Nature damage every time you block. Damage is doubled in swamps."). They now count with the number the tooltip shows, so the bonus is included while you are in such a zone.
+
 ## v2.16.4
 - Recovery was scored too low: it now counts 5 heals a minute while leveling and 4 at level 60 (before: 3).
 - Fixed: the tooltip line in the enchant list that says what a proc counts as disappeared once the game had loaded the reagents.
