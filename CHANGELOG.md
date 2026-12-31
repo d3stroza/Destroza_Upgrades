@@ -1,5 +1,17 @@
 # Patch notes – Destroza Upgrades
 
+## v2.17.0
+
+AH Upgrades, reworked:
+
+- **Rank by** (Score / Value / Long-term) now decides everything on the page: the item each slot shows, the ranks and colours, the list in the middle and the offers below. Default: Score.
+- **How long an upgrade lasts**: every upgrade is compared with the items on the Auction House you can wear in the next 15 levels. A small bar and "until 40" show when something clearly better comes; the tooltip names that item and its price. Drops and quest rewards are not compared.
+- **Long-term** ranks by score x levels per gold, so an expensive item you keep for 10 levels can beat a cheap one you replace soon.
+- **Random suffix items** ("... of the Bear") are read from the normal Auction House scan. The slow "Check random bonus" search is gone. Scan once after this update to fill the list.
+- **Your character** in the middle, wearing what you have on or all suggested upgrades (drag to turn), next to the ranking.
+- **Budget**: enter an amount of gold and the page picks the combination over all slots with the most score for it.
+- A two-hander and an off hand item are no longer suggested together.
+
 ## v2.16.5
 - Fixed: effects with a zone bonus behind them were not counted at all, like the block damage of Unearthed Barrier ("Deals 6 to 38 Nature damage every time you block. Damage is doubled in swamps."). They now count with the number the tooltip shows, so the bonus is included while you are in such a zone.
 

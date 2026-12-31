@@ -221,7 +221,9 @@ local DEFAULT_SETTINGS = {
     ahMaxPrice = 20000,           -- AH Upgrades: max. price per item in copper (0 = no limit)
     ahLimitEff = false,           -- AH Upgrades: the max. price limits the effective cost instead
     ahProfile = nil,              -- AH Upgrades: profile id (nil = highest priority active profile)
-    ahSort = "gain",              -- AH Upgrades offers: "value" (score per gold) | "gain" | "price"
+    ahSort = "gain",              -- AH Upgrades, "Rank by": "gain" | "value" (score per gold) | "long" (score x levels per gold)
+    ahBudget = 0,                 -- AH Upgrades: gold to spend on all slots together, in copper (0 = off)
+    ahModelNew = true,            -- AH Upgrades: the model wears the upgrades
 }
 
 local db, cdb
@@ -1379,8 +1381,8 @@ local function ValidFrom(from)
 end
 ns.ValidLateFrom = ValidFrom
 
-local function LevelFraction(from)
-    local lvl = UnitLevel and UnitLevel("player") or 1
+local function LevelFraction(from, level)
+    local lvl = level or UnitLevel and UnitLevel("player") or 1
     local start = ValidFrom(from) or 1
     return math.min(1, math.max(0, ((lvl or 1) - start) / (ns.MAX_LEVEL - start)))
 end
@@ -1393,9 +1395,9 @@ function ns.RaceBonus(stat)
 end
 
 -- The weight that counts right now (level-scaled when switched on).
-function ns.EffectiveWeight(p, stat)
+function ns.EffectiveWeight(p, stat, level)   -- level: nil = yours now
     local ls = p.levelScale and p.levelScale[stat]
-    if ls then return (ls.lo or 0) + ((ls.hi or 0) - (ls.lo or 0)) * LevelFraction(ls.from) end
+    if ls then return (ls.lo or 0) + ((ls.hi or 0) - (ls.lo or 0)) * LevelFraction(ls.from, level) end
     return p.weights[stat]
 end
 

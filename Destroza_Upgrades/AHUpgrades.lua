@@ -7,14 +7,17 @@
 --   * Each item is scored with one active profile and compared with what you
 --     wear (same rules as the arrows). Effective cost = AH price minus what a
 --     vendor pays for the item later; value = score gained per gold of that.
---   * Every slot shows its best offer; its border says how much it is worth
---     (green: among the best third of all slots, amber: an upgrade). The
---     middle lists the slots that pay off most.
---   * Random-suffix items ("... of the Bear") carry no stats on their own:
---     they are left out of the list and checked live at the Auction House
---     ("Check random bonus"), each variant with its real stats.
---   * Clicking a slot lists everything better than what you wear there, with
---     two marks: SCORE = biggest gain, VALUE = most score per gold.
+--   * "Rank by" decides everywhere what is best: the item a slot shows, its
+--     rank and tint, the list in the middle and the order of the offers.
+--       Score = biggest gain, Value = most score per gold,
+--       Long-term = score x the levels you keep it, per gold.
+--   * How long an item stays the best: every item on the Auction House you can
+--     wear in the next levels is scored with the weights of its level; the
+--     first one that is clearly better ends it ("lasts until 40").
+--   * Random-suffix items ("... of the Bear") come with their variants from
+--     the last Auction House scan (AHSuffix.lua), no search needed.
+--   * Budget: the combination over all slots with the most score for it.
+--   * Clicking a slot lists everything better than what you wear there.
 --   * Clicking an offer while the Auction House is open searches it there.
 
 local ADDON_NAME, ns = ...
@@ -29,7 +32,10 @@ local ICON = 34
 local BUDGET_MS = 6          -- work per frame while scoring
 local RETRY_ROUNDS = 60      -- item data still loading: asked again at most this often ...
 local STALL_ROUNDS = 6       -- ... and given up after this many rounds without progress
-local MAX_LIVE = 40          -- random-suffix items searched per live check
+local SPAN = 15              -- levels looked ahead
+local LATER_ROUNDS = 8       -- rounds of loading for the items of the next levels
+local BETTER = 0.10          -- an item is replaced by one at least this much better
+local KEEPER, SOON = 8, 2    -- levels: "keeper" from, "better soon" up to
 
 local SLOT_DEFS = {
     left = {
@@ -134,11 +140,12 @@ local state = {
     running = false, dirty = true,
     queue = {}, qi = 1, retry = {}, round = 0,
     offers = {},       -- slotKey -> { offer, ... }
-    random = {},       -- random-suffix candidates for the live check
+    later = {},        -- entries you can wear in the next levels
+    next = {},         -- slotKey -> level -> best items from that level on
+    nextReady = false,
     why = {},          -- reason -> count, for the status line tooltip
     seen = 0, priced = 0, at = nil, err = nil, pid = nil,
 }
-local live = { running = false, list = {}, i = 0, current = nil, found = 0 }   -- live check of random-bonus items
 local engine = CreateFrame("Frame")
 engine:Hide()
 local Render   -- forward
@@ -172,7 +179,6 @@ local function Judge(pid, itemString, meta)
         return nil, info.unusable and "unusable" or info.needsTraining and "training" or "armorType"
     end
     if info.randomEnchant and not meta.live then return "random", info end
-    if info.maybeRandom and not meta.live then meta.alsoRandom = info end
     if info.unique and ns.IsEquipped(itemString) then return nil, "unique" end
     local score = ns.Score(pid, itemString)
     if score == nil then return "pending", "score" end
@@ -192,7 +198,7 @@ local function Judge(pid, itemString, meta)
         price = meta.price, sell = meta.sell or 0, eff = eff, gain = gain, score = score,
         value = gain / math.max(eff, 100) * 10000,   -- score per gold (at least 1 silver counted)
         live = meta.live, slot = EQUIPLOC_SLOT[info.equipLoc], equipLoc = info.equipLoc,
-        typeFlag = info.typeFlag,
+        typeFlag = info.typeFlag, info = info,
     }
 end
 
@@ -200,7 +206,7 @@ local function AddOffer(o)
     if not o.slot then return end
     local list = state.offers[o.slot]
     if not list then list = {}; state.offers[o.slot] = list end
-    -- one entry per item string (the live check can bring a variant twice)
+    -- one entry per item string (keeps the cheaper price)
     for i, old in ipairs(list) do
         if old.itemString == o.itemString then
             if o.price < old.price then list[i] = o end
@@ -222,7 +228,14 @@ local function Evaluate(entry)
         if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
         return "pending"
     end
-    if minLevel and minLevel > (UnitLevel("player") or 1) then Why("level") return nil end
+    if minLevel and minLevel > state.level then
+        if minLevel <= state.level + SPAN then
+            entry.minLevel, entry.name, entry.sell = minLevel, name, sell or 0
+            state.later[#state.later + 1] = entry
+        end
+        Why("level")
+        return nil
+    end
     if ns.NO_UPGRADE and ns.NO_UPGRADE[id] then return nil end   -- profession tools
     if entry.live and entry.itemString then
         -- the variant's own name: "Wicked Chain Waistband of the Monkey"
@@ -231,15 +244,9 @@ local function Evaluate(entry)
     end
     local meta = { id = id, name = name, quality = quality, tex = tex, sell = sell, price = entry.price, live = entry.live }
     local res, info = Judge(state.pid, entry.itemString or ("item:" .. id), meta)
-    local function AddRandom(i)
-        state.random[#state.random + 1] = { id = id, name = name, price = entry.price, quality = quality,
-            tex = tex, slot = EQUIPLOC_SLOT[i.equipLoc] }
-    end
-    if res == "random" then AddRandom(info) Why("randomBase") return nil end
+    if res == "random" then Why("randomBase") return nil end
     if res == "pending" then return "pending" end
-    if meta.alsoRandom then AddRandom(meta.alsoRandom) end
-    local prefix = entry.live and "live " or ""
-    if res then AddOffer(res) Why(prefix .. "upgrade") else Why(type(info) == "string" and prefix .. info or "other") end
+    if res then AddOffer(res) Why("upgrade") else Why(info) end
     return nil
 end
 
@@ -253,34 +260,112 @@ function AH.WhyText()
     for k, v in pairs(state.why or {}) do
         if not done[k] then out[#out + 1] = k .. " " .. v end
     end
-    out[#out + 1] = "random " .. #state.random
     return table.concat(out, ", ")
 end
 
-local function Finish()
-    if state.retry and #state.retry > 0 then
-        state.why.stillLoading = (state.why.stillLoading or 0) + #state.retry
-        state.retry = {}
+-------------------------------------------------------------------------------
+--  How long an item stays the best: the items of the next levels
+-------------------------------------------------------------------------------
+-- What an item is worth at a level, comparable within its slot: a two-hander
+-- also gives up the off hand.
+local function WorthAt(info, level)
+    local v = ns.ScoreAt(state.pid, info, level)
+    if v and info.equipLoc == "INVTYPE_2HWEAPON" then v = v - (state.offHand or 0) end
+    return v
+end
+
+local KEEP = 3   -- items remembered per slot and level (rings and trinkets need two)
+local function EvaluateLater(entry)
+    if ns.NO_UPGRADE and ns.NO_UPGRADE[entry.id] then return nil end
+    local itemString = entry.itemString or ("item:" .. entry.id)
+    local info = ns.Parse(itemString)
+    if info == nil then return "pending" end
+    if not info or (info.randomEnchant and not entry.live) or not ns.CanWear(info) then return nil end
+    local slot = EQUIPLOC_SLOT[info.equipLoc]
+    local max, byEff = PriceLimit()
+    if not slot or (byEff and max > 0 and math.max(0, entry.price - entry.sell) > max) then return nil end
+    local v = WorthAt(info, entry.minLevel)
+    if not v or v <= 0 then return nil end
+    local levels = state.next[slot]
+    if not levels then levels = {}; state.next[slot] = levels end
+    local list = levels[entry.minLevel]
+    if not list then list = {}; levels[entry.minLevel] = list end
+    -- one per item (its best variant), best first
+    for i = #list, 1, -1 do
+        if list[i].id == entry.id then
+            if list[i].worth >= v then return nil end
+            table.remove(list, i)
+        end
     end
-    state.running = false
+    list[#list + 1] = { id = entry.id, itemString = itemString, name = entry.name, price = entry.price,
+        level = entry.minLevel, worth = v }
+    table.sort(list, function(a, b) return a.worth > b.worth end)
+    list[KEEP + 1] = nil
+    return nil
+end
+
+-- levels you keep the offer, whether nothing better was found at all, and
+-- what replaces it
+local TWO = { FINGER = 2, TRINKET = 2 }
+local function Lasts(o)
+    local top = math.min(ns.MAX_LEVEL, state.level + SPAN)
+    local need, seen, found = TWO[o.slot] or 1, {}, 0
+    local levels = state.next[o.slot] or {}
+    for level = state.level + 1, top do
+        if levels[level] then
+            local mine = WorthAt(o.info, level) or 0
+            for _, n in ipairs(levels[level]) do
+                if not seen[n.id] and n.worth > mine + math.abs(mine) * BETTER + 0.01 then
+                    seen[n.id] = true
+                    found = found + 1
+                    if found >= need then return level - state.level, false, n end
+                end
+            end
+        end
+    end
+    return top - state.level, true
+end
+
+local picks   -- cached result of Picks(), dropped whenever offers or ranking change
+local function FinishLater()
+    state.phase2 = false
     engine:Hide()
     for _, list in pairs(state.offers) do
-        table.sort(list, function(a, b)
-            if a.value ~= b.value then return a.value > b.value end
-            return a.price < b.price
-        end)
+        for _, o in ipairs(list) do o.lasts, o.open, o.nextItem = Lasts(o) end
     end
-    table.sort(state.random, function(a, b) return a.price < b.price end)
+    state.nextReady = true
+    picks = nil
+    if Render then Render() end
+end
+
+local function Finish()
+    if state.retry and #state.retry > 0 and not state.phase2 then
+        state.why.stillLoading = (state.why.stillLoading or 0) + #state.retry
+    end
+    state.retry = {}
+    if state.phase2 then FinishLater() return end
+    state.running = false
+    engine:Hide()
+    picks = nil
     if not next(state.offers) and (state.seen or 0) > 0 and not state.whyPrinted then
         state.whyPrinted = true   -- once per session: why nothing came out
         ns.Print("AH Upgrades found nothing. Reasons: " .. AH.WhyText())
     end
+    -- the list is there; the next levels are worked out behind it
+    if state.level < ns.MAX_LEVEL and next(state.offers) then
+        local oh = ns.EquippedString(17)
+        state.offHand = oh and ns.Score(state.pid, oh) or 0
+        state.phase2, state.queue, state.qi, state.round = true, state.later, 1, 0
+        state.lastRetry, state.stall = nil, 0
+        engine:Show()
+    end
+    state.later = {}
     if Render then Render() end
 end
 
 engine:SetScript("OnUpdate", function(self)
     if InCombatLockdown() then return end
-    if not state.running then self:Hide() return end
+    if not state.running and not state.phase2 then self:Hide() return end
     if state.waitUntil and GetTime() < state.waitUntil then return end
     state.waitUntil = nil
     local start = debugprofilestop()
@@ -288,7 +373,7 @@ engine:SetScript("OnUpdate", function(self)
     while state.qi <= #q do
         local entry = q[state.qi]
         state.qi = state.qi + 1
-        local ok, res = pcall(Evaluate, entry)
+        local ok, res = pcall(state.phase2 and EvaluateLater or Evaluate, entry)
         if not ok then Why("error") end
         if not ok and not state.reported then
             state.reported = true   -- report the first error of a run, keep going
@@ -303,7 +388,7 @@ engine:SetScript("OnUpdate", function(self)
     -- the queue is done: ask again for what was still loading
     -- The server hands out item data slowly (thousands of items on the first
     -- run), so keep going as long as each round still loads something.
-    if #state.retry > 0 and state.round < RETRY_ROUNDS then
+    if #state.retry > 0 and state.round < (state.phase2 and LATER_ROUNDS or RETRY_ROUNDS) then
         if state.lastRetry and #state.retry >= state.lastRetry then
             state.stall = (state.stall or 0) + 1
         else
@@ -365,11 +450,13 @@ end
 
 function AH.Start()
     state.dirty = false
-    state.offers, state.random, state.retry, state.why = {}, {}, {}, {}
+    state.offers, state.retry, state.why = {}, {}, {}
+    state.later, state.next, state.nextReady, state.phase2 = {}, {}, false, false
+    state.level = UnitLevel("player") or 1
+    picks = nil
     state.queue, state.qi, state.round = {}, 1, 0
     state.lastRetry, state.stall = nil, 0
     state.err, state.reported = nil, nil
-    if live and not live.running then live.checked, live.msg = false, nil end
     state.pid = AH.ProfileId()
     if not state.pid then
         state.err = "noProfile"
@@ -403,11 +490,24 @@ function AH.Start()
         return true
     end
     local n, priced, stale = 0, 0, 0
+    -- variants of random-suffix items from the last scan
+    local variants, variantsAt = ns.AHSuffix.Data()
+    variants = variants or {}
+    state.suffixAt, state.suffixes = variantsAt, 0
+    for id, t in pairs(variants) do
+        for suffix, price in pairs(t) do
+            if PreFilterOK(price) then
+                n = n + 1
+                state.suffixes = state.suffixes + 1
+                state.queue[n] = { id = id, price = price, itemString = ns.AHSuffix.ItemString(id, suffix), live = true }
+            end
+        end
+    end
     for id, v in pairs(list) do
         priced = priced + 1
         local price = PriceOf(v)
         id = tonumber(id)
-        if id and price and price > 0 and PreFilterOK(price) then
+        if id and price and price > 0 and not variants[id] and PreFilterOK(price) then
             local _, _, _, loc = C_Item.GetItemInfoInstant(id)
             if loc and EQUIPLOC_SLOT[loc] then
                 if OnAH(id) then
@@ -432,91 +532,6 @@ end
 function AH.MarkDirty()
     state.dirty = true
     if AH.frame and AH.frame:IsVisible() and Render then Render(true) end
-end
-
--------------------------------------------------------------------------------
---  Live check of random-suffix items at the Auction House
--------------------------------------------------------------------------------
-
-local function LiveStop(msg)
-    live.running, live.current = false, nil
-    if live.timer then live.timer:Cancel(); live.timer = nil end
-    live.msg = msg
-    Finish()
-end
-
-local LiveNext
-local function LiveRead()
-    local c = live.current
-    if not c then return end
-    if live.timer then live.timer:Cancel(); live.timer = nil end
-    live.current = nil
-    local ok, results = pcall(C_AuctionHouse.GetBrowseResults)
-    if ok and type(results) == "table" then
-        for _, r in ipairs(results) do
-            local key = r.itemKey
-            if key and key.itemID == c.id and r.minPrice and r.minPrice > 0 then
-                if PreFilterOK(r.minPrice) then
-                    local suffix = key.itemSuffix or 0
-                    local s = (suffix ~= 0) and ("item:%d:0:0:0:0:0:%d"):format(c.id, suffix) or ("item:" .. c.id)
-                    state.queue[#state.queue + 1] = { id = c.id, price = r.minPrice, itemString = s, live = true }
-                    live.found = live.found + 1
-                end
-            end
-        end
-    end
-    C_Timer.After(0.3, LiveNext)
-end
-
-function LiveNext()
-    if not live.running then return end
-    if not AHOpen() then LiveStop("Auction House closed") return end
-    if C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then
-        C_Timer.After(0.5, LiveNext)
-        return
-    end
-    live.i = live.i + 1
-    local c = live.list[live.i]
-    if not c then
-        -- score what was found, with the normal engine
-        state.running = true
-        state.round = 0
-        engine:Show()
-        live.running = false
-        live.checked = true
-        live.msg = live.found .. " variants found"
-        if Render then Render() end
-        return
-    end
-    live.current = c
-    local query = {
-        searchString = c.name,
-        sorts = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } },
-        filters = {},
-        itemClassFilters = {},
-    }
-    local ok = pcall(C_AuctionHouse.SendBrowseQuery, query)
-    if not ok then LiveStop("search not possible") return end
-    live.timer = C_Timer.NewTimer(6, function() live.timer = nil; live.current = nil; LiveNext() end)
-    if Render then Render(true) end
-end
-
-function AH.LiveCheck()
-    if live.running then LiveStop("cancelled") return end
-    if not AHOpen() then ns.Print("The live check only works with the Auction House open.") return end
-    if state.running then ns.Print("The list is still being calculated, try again in a moment.") return end
-    wipe(live.list)
-    local names = {}
-    for _, c in ipairs(state.random) do
-        if not names[c.name] and #live.list < MAX_LIVE then
-            names[c.name] = true
-            live.list[#live.list + 1] = c
-        end
-    end
-    if #live.list == 0 then ns.Print("No random-bonus items within your price limit.") return end
-    live.i, live.found, live.running, live.msg = 0, 0, true, nil
-    state.queue, state.qi, state.retry = {}, 1, {}
-    LiveNext()
 end
 
 -------------------------------------------------------------------------------
@@ -546,19 +561,178 @@ local slotButtons = {}
 local rankRows, offerRows = {}, {}
 local shopIndex = 0
 
-local function BestOf(key)
-    local list = state.offers[key]
-    return list and list[1]
+-- "Rank by"
+local RANKS = {
+    { key = "gain", text = "Score", tip = "Biggest score increase, whatever it costs (within the max. price)." },
+    { key = "value", text = "Value", tip = "Most score per gold. The vendor value is taken off the price." },
+    { key = "long", text = "Long-term", tip = "Score x the levels you keep the item, per gold: an expensive item "
+        .. "pays off when you wear it for 10 levels." },
+}
+local RANK_BY = { gain = RANKS[1], value = RANKS[2], long = RANKS[3] }
+local function RankKey()
+    local k = ns.Settings().ahSort
+    return RANK_BY[k] and k or "gain"
+end
+local function Metric(o, key)
+    if key == "gain" then return o.gain end
+    if key == "long" and o.lasts then return o.value * o.lasts end
+    return o.value
+end
+local function Better(a, b, key)
+    local x, y = Metric(a, key), Metric(b, key)
+    if x ~= y then return x > y end
+    if a.gain ~= b.gain then return a.gain > b.gain end
+    return a.price < b.price
 end
 
--- Slots with an upgrade, best value first.
-local function Ranked()
-    local out = {}
-    for key, list in pairs(state.offers) do
-        if list[1] then out[#out + 1] = list[1] end
+-- Budget: one item per slot, most score in total for at most this much gold at
+-- the Auction House (Long-term: score x levels). A two-hander leaves the off
+-- hand empty, so both ways are tried.
+local STEPS = 500
+local function BudgetPicks(budget, long)
+    local unit = budget / STEPS
+    local function Solve(twoHand)
+        local slots = {}
+        for key, list in pairs(state.offers) do
+            local opts = {}
+            for _, o in ipairs(list) do
+                local is2H = o.equipLoc == "INVTYPE_2HWEAPON"
+                if o.price <= budget and not (key == "MAINHAND" and is2H ~= twoHand) and not (key == "OFFHAND" and twoHand) then
+                    opts[#opts + 1] = { o = o, cost = math.ceil(o.price / unit), worth = o.gain * (long and o.lasts or 1) }
+                end
+            end
+            -- only offers that are better than every cheaper one matter
+            table.sort(opts, function(a, b)
+                if a.cost ~= b.cost then return a.cost < b.cost end
+                return a.worth > b.worth
+            end)
+            local kept, top = {}, 0
+            for _, x in ipairs(opts) do
+                if x.worth > top then kept[#kept + 1] = x; top = x.worth end
+            end
+            if #kept > 0 then slots[#slots + 1] = { key = key, opts = kept } end
+        end
+        local best = {}
+        for b = 0, STEPS do best[b] = 0 end
+        for _, s in ipairs(slots) do
+            s.take = {}
+            for b = STEPS, 0, -1 do   -- downwards: best[] still is the round before
+                local top, pick = best[b], nil
+                for _, x in ipairs(s.opts) do
+                    if x.cost > b then break end
+                    local v = best[b - x.cost] + x.worth
+                    if v > top then top, pick = v, x end
+                end
+                best[b], s.take[b] = top, pick
+            end
+        end
+        local out, b = {}, STEPS
+        for i = #slots, 1, -1 do
+            local x = slots[i].take[b]
+            if x then out[slots[i].key] = x.o; b = b - x.cost end
+        end
+        return out, best[STEPS]
     end
-    table.sort(out, function(a, b) return a.value > b.value end)
+    local a, worthA = Solve(false)
+    local c, worthC = Solve(true)
+    if worthC > worthA then return c end
+    return a
+end
+
+local function Budget() return ns.Settings().ahBudget or 0 end
+
+-- slotKey -> the offer that slot shows
+local function Picks()
+    if picks and not state.running then return picks end
+    local key = RankKey()
+    local out
+    if Budget() > 0 and not state.running then
+        out = BudgetPicks(Budget(), key == "long" and state.nextReady)
+    else
+        out = {}
+        for slot, list in pairs(state.offers) do
+            local best
+            for _, o in ipairs(list) do if not best or Better(o, best, key) then best = o end end
+            out[slot] = best
+        end
+        -- a two-hander or something in the off hand, not both: the one that
+        -- adds more score (Weapon Skill profiles only list weapon types)
+        local two, oh = out.MAINHAND, out.OFFHAND
+        if two and oh and two.equipLoc == "INVTYPE_2HWEAPON" and not IsWeaponSkill(state.pid) then
+            local one
+            for _, o in ipairs(state.offers.MAINHAND) do
+                if o.equipLoc ~= "INVTYPE_2HWEAPON" and (not one or Better(o, one, key)) then one = o end
+            end
+            if (one and one.gain or 0) + oh.gain > two.gain then out.MAINHAND = one else out.OFFHAND = nil end
+        end
+    end
+    picks = out
     return out
+end
+local function BestOf(key) return Picks()[key] end
+-- Why a slot with offers shows none: short, long.
+local function WhyEmpty(key)
+    local mh = BestOf("MAINHAND")
+    if key == "OFFHAND" and mh and mh.equipLoc == "INVTYPE_2HWEAPON" then
+        return "two-hander", "The two-hander for your main hand adds more score. Click to see the offers for this slot."
+    elseif Budget() > 0 then
+        return "not in budget", "Not part of the best combination for your budget. Click to see the offers for this slot."
+    end
+    return "off hand first", "An off hand item adds more score than the best two-hander. Click to see the offers for this slot."
+end
+
+-- The picks, best first.
+local function Ranked()
+    local out, key = {}, RankKey()
+    for _, o in pairs(Picks()) do out[#out + 1] = o end
+    table.sort(out, function(a, b) return Better(a, b, key) end)
+    return out
+end
+
+-- Colour, short and long text of how long an offer lasts; nil while unknown.
+local function LastsText(o)
+    if not o.lasts then return nil end
+    local till = state.level + o.lasts
+    local c = (o.open or o.lasts >= KEEPER) and { 0.25, 0.82, 0.5 } or o.lasts <= SOON and { 1, 0.38, 0.31 } or { 0.94, 0.63, 0.19 }
+    local hex = ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
+    return c, hex .. (o.open and (till .. "+") or till) .. "|r", hex
+end
+local function AddLastsTip(o)
+    local c, short = LastsText(o)
+    if not c then return end
+    GameTooltip:AddDoubleLine("Lasts until level", short, 1, 1, 1)
+    if o.open then
+        GameTooltip:AddLine(("Nothing better for the next %d levels within your price limit."):format(o.lasts), 0.7, 0.7, 0.7, true)
+    elseif o.nextItem then
+        GameTooltip:AddLine(("Then: %s for %s"):format(o.nextItem.name or "?", W.Money(o.nextItem.price)), 0.7, 0.7, 0.7, true)
+    end
+    if not o.open and o.lasts <= SOON then GameTooltip:AddLine("Better soon: you may want to wait.", c[1], c[2], c[3])
+    elseif o.lasts >= KEEPER then GameTooltip:AddLine("Keeper", c[1], c[2], c[3]) end
+    GameTooltip:AddLine("Only items on the Auction House are compared, no drops or quest rewards.", 0.5, 0.5, 0.5, true)
+end
+
+-- Thin bar: levels of the look-ahead filled, coloured by how long it lasts.
+local function LevelBar(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetHeight(3)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetAllPoints()
+    f.bg:SetColorTexture(1, 1, 1, 0.14)
+    f.fill = f:CreateTexture(nil, "ARTWORK")
+    f.fill:SetTexture(W.FLAT)
+    f.fill:SetPoint("TOPLEFT")
+    f.fill:SetPoint("BOTTOMLEFT")
+    function f:Set(o, width)
+        local c = o and LastsText(o)
+        self:SetShown(c ~= nil)
+        if not c then return end
+        self:SetWidth(width)
+        local span = math.max(1, math.min(ns.MAX_LEVEL, state.level + SPAN) - state.level)
+        self.fill:SetWidth(math.max(1, width * o.lasts / span))
+        self.fill:SetVertexColor(c[1], c[2], c[3], 0.9)
+    end
+    f:Hide()
+    return f
 end
 
 local function Tier(key, ranked)
@@ -603,6 +777,9 @@ local function SlotButton(parent, def, textLeft)
         b.line:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3)
     end
     b.name:SetText(def.name)
+    b.level = LevelBar(b)
+    if textLeft then b.level:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMLEFT", -6, 0)
+    else b.level:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 6, 0) end
     -- rank of this slot among all upgrades (1 = best value), square badge
     b.rank = CreateFrame("Frame", nil, b.icon, "BackdropTemplate")
     b.rank:SetSize(16, 16)
@@ -624,13 +801,14 @@ local function SlotButton(parent, def, textLeft)
             GameTooltip:AddDoubleLine("Score", GainText(o.gain), 1, 1, 1, 0.25, 1, 0.4)
             GameTooltip:AddDoubleLine("AH price", W.Money(o.price), 1, 1, 1, 1, 1, 1)
             GameTooltip:AddDoubleLine("Effective (minus vendor)", W.Money(o.eff), 1, 1, 1, 1, 1, 1)
+            AddLastsTip(o)
             if self.rank:IsShown() then
-                GameTooltip:AddLine(("Rank %s of all slots by score per gold - the stronger the tint, the better the deal.")
-                    :format(self.rank.text:GetText() or "?"), 0.7, 0.7, 0.7, true)
+                GameTooltip:AddLine(("Rank %s of all slots by %s: the stronger the tint, the better.")
+                    :format(self.rank.text:GetText() or "?", RANK_BY[RankKey()].text), 0.7, 0.7, 0.7, true)
             end
         else
             GameTooltip:SetText(def.name, 1, 1, 1)
-            GameTooltip:AddLine("No cheap upgrade within your price limit.", 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(state.offers[def.key] and select(2, WhyEmpty(def.key)) or "No upgrade within your price limit.", 0.7, 0.7, 0.7, true)
         end
         GameTooltip:Show()
     end)
@@ -657,10 +835,11 @@ local function PaintSlot(b, ranked)
         W.Backdrop(b.icon, C.panel, border)
     end
     -- heat: share of the best value among all slots (0..1)
-    local rank, top = nil, ranked[1] and ranked[1].value or 0
+    local key = RankKey()
+    local rank, top = nil, ranked[1] and Metric(ranked[1], key) or 0
     if o then for i, x in ipairs(ranked) do if x == o then rank = i; break end end end
     if o and top > 0 then
-        local t = math.max(0, math.min(1, o.value / top))
+        local t = math.max(0, math.min(1, Metric(o, key) / top))
         local c = tier == "hot" and { 0.12, 0.62, 0.46 } or { 0.94, 0.62, 0.15 }
         local a = 0.06 + 0.22 * t
         if b.heatLeft then
@@ -680,27 +859,29 @@ local function PaintSlot(b, ranked)
     if o then
         local col = tier == "hot" and "|cff40d080" or "|cfff0a030"
         b.line:SetText(col .. GainText(o.gain) .. "|r · " .. (o.eff == 0 and "|cff40d080free|r" or W.Money(o.eff)))
+        b.level:Set(o, 100)
     else
-        local rnd = 0
-        if not live.checked then
-            for _, c in ipairs(state.random) do if c.slot == def.key then rnd = rnd + 1 end end
-        end
-        b.line:SetText(rnd > 0 and ("|cff9d9d9d" .. rnd .. " random|r") or "|cff6b6b70none|r")
+        b.level:Set(nil)
+        b.line:SetText("|cff6b6b70" .. (state.offers[def.key] and (WhyEmpty(def.key)) or "none") .. "|r")
     end
 end
 
+local RANK_ROWS, RANK_H = 7, 25
 local function RankRow(parent, i)
     local r = rankRows[i]
     if r then return r end
     r = CreateFrame("Button", nil, parent)
-    r:SetHeight(18)
+    r:SetHeight(RANK_H - 1)
     local hl = r:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.05)
-    r.n = W.Text(r, 11, C.muted); r.n:SetPoint("LEFT", 2, 0); r.n:SetWidth(14)
-    r.slot = W.Text(r, 11, C.dim); r.slot:SetPoint("LEFT", 18, 0); r.slot:SetWidth(76); r.slot:SetWordWrap(false)
-    r.item = W.Text(r, 11); r.item:SetPoint("LEFT", 98, 0); r.item:SetWordWrap(false); r.item:SetPoint("RIGHT", -86, 0)
-    r.val = W.Text(r, 11, C.text, "RIGHT"); r.val:SetPoint("RIGHT", -2, 0); r.val:SetWidth(84)
+    r.n = W.Text(r, 11, C.muted); r.n:SetPoint("TOPLEFT", 2, -1); r.n:SetWidth(12)
+    r.val = W.Text(r, 11, C.text, "RIGHT"); r.val:SetPoint("TOPRIGHT", -2, -1); r.val:SetWidth(92)
+    r.item = W.Text(r, 11); r.item:SetPoint("TOPLEFT", 16, -1); r.item:SetPoint("RIGHT", r.val, "LEFT", -4, 0)
+    r.slot = W.Text(r, 9, C.dim); r.slot:SetPoint("BOTTOMLEFT", 16, 1); r.slot:SetWidth(52)
+    r.till = W.Text(r, 9, C.dim, "RIGHT"); r.till:SetPoint("BOTTOMRIGHT", -2, 1)
+    r.level = LevelBar(r)
+    r.level:SetPoint("BOTTOMLEFT", 70, 4)
     r:SetScript("OnClick", function(self)
         if self.offer then selected = self.offer.slot; Render() end
     end)
@@ -708,6 +889,8 @@ local function RankRow(parent, i)
         if not self.offer then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(self.offer.itemString)
+        GameTooltip:AddLine(" ")
+        AddLastsTip(self.offer)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -718,7 +901,7 @@ end
 local COLS = {
     { key = "name",  title = "Item",      x = 22,  w = 196, justify = "LEFT" },
     { key = "price", title = "AH",        x = 222, w = 70 },
-    { key = "sell",  title = "Vendor",    x = 296, w = 64 },
+    { key = "lasts", title = "Lasts until", x = 296, w = 64 },
     { key = "eff",   title = "Effective",  x = 364, w = 70 },
     { key = "gain",  title = "Score",     x = 438, w = 50 },
     { key = "value", title = "per gold",  x = 492, w = 64 },
@@ -808,6 +991,9 @@ local function OfferRow(parent, i)
         if not self.offer then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(self.offer.itemString)
+        GameTooltip:AddLine(" ")
+        if self.offer.sell > 0 then GameTooltip:AddDoubleLine("Vendor buys it for", W.Money(self.offer.sell), 1, 1, 1, 1, 1, 1) end
+        AddLastsTip(self.offer)
         for _, m in ipairs(MARKS) do
             if self.marks and self.marks[m.key] then GameTooltip:AddLine(m.tip, m.r, m.g, m.b) end
         end
@@ -842,14 +1028,10 @@ local function ByWeaponType(list)
 end
 
 local function SortOffers(list)
-    local key = ns.Settings().ahSort or "gain"
+    local key = RankKey()
     local out = {}
     for i, o in ipairs(list or {}) do out[i] = o end
-    table.sort(out, function(a, b)
-        if key == "gain" then if a.gain ~= b.gain then return a.gain > b.gain end
-        elseif key == "price" then if a.eff ~= b.eff then return a.eff < b.eff end end
-        return a.value > b.value
-    end)
+    table.sort(out, function(a, b) return Better(a, b, key) end)
     return out
 end
 
@@ -859,8 +1041,8 @@ end
 --  suffix's stats at relative amounts (a one-stat suffix = 1 per stat, two
 --  stats about 0.65 each, Attack Power / Healing / resistances about twice a
 --  stat's points, school spell damage about 1.2) scored with the profile's
---  weights at your level. After "Check random bonus" the real variants from
---  the Auction House are used instead: per item, what each suffix adds over
+--  weights at your level. With variants from an Auction House scan those are
+--  used instead: per item, what each suffix adds over
 --  the bare item, relative to the best suffix of that item, averaged.
 -------------------------------------------------------------------------------
 local DUAL = 0.65
@@ -957,11 +1139,11 @@ local function PaintSuffixes()
     local pid = state.pid or AH.ProfileId()
     local list, isLive
     if pid then
-        if live.checked then list = SuffixLive(pid); isLive = list ~= nil end
+        if state.suffixAt then list = SuffixLive(pid); isLive = list ~= nil end
         list = list or SuffixEstimate(pid)
     end
     list = list or {}
-    sb.title:SetText("Best random suffixes " .. (isLive and "|cff40d080(live)|r" or "|cff9d9d9d(estimate)|r"))
+    sb.title:SetText("Best random suffixes " .. (isLive and "|cff40d080(from the scan)|r" or "|cff9d9d9d(estimate)|r"))
     local top = list[1] and list[1].v or 1
     for i = 1, SUFFIX_ROWS do
         local r = sb.rows[i]
@@ -1012,6 +1194,10 @@ function Render(light)
     -- toolbar
     frame.profileDD:Refresh()
     frame.priceDD:Refresh()
+    for _, b in ipairs(frame.rankBtns) do
+        b.primary = b.key == RankKey()
+        b:Paint()
+    end
     frame.age:SetText(AgeText(state.at))
 
     -- status
@@ -1025,73 +1211,61 @@ function Render(light)
         else
             status = ("Scoring items ... %d / %d"):format(math.min(state.qi, total), total)
         end
-    elseif live.running then
-        status = ("Live check: %d / %d  (%s)"):format(live.i, #live.list, live.current and live.current.name or "...")
     else
         local n = 0
         for _, list in pairs(state.offers) do n = n + #list end
-        status = ("%d upgrades from %d matching offers  ·  %d random-bonus items"):format(n, state.seen, #state.random)
+        status = ("%d upgrades from %d matching offers"):format(n, state.seen)
             .. ((state.stale or 0) > 0 and ("  ·  %d not on the AH now"):format(state.stale) or "")
-        if live.msg then status = status .. "  ·  Live check: " .. live.msg end
+        if state.phase2 then
+            status = status .. "  ·  checking the next levels ..."
+        elseif ns.AHSuffix.Reading() then
+            status = status .. "  ·  reading random suffixes from the scan ..."
+        elseif state.suffixAt then
+            local h = math.floor((time() - state.suffixAt) / 3600)
+            status = status .. ("  ·  %d random suffix variants (%s)"):format(state.suffixes, h < 1 and "fresh" or h .. " h old")
+        elseif state.scanned then
+            status = status .. "  ·  |cffffd200random suffixes: scan once at the AH|r"
+        end
     end
     frame.status:SetText(status)
     AH.PaintScan()
-    frame.liveBtn:SetLabel(live.running and "Cancel"
-        or ("Check random bonus (" .. math.min(#state.random, MAX_LIVE) .. ")"))
-    frame.liveBtn:SetEnabled(live.running or (#state.random > 0 and not state.running))
     if light then return end
 
     -- ranking
     local p = frame.rank
-    local totalGain, totalEff = 0, 0
-    for _, o in ipairs(ranked) do totalGain = totalGain + o.gain; totalEff = totalEff + o.eff end
-    for i = 1, 7 do
-        local r = RankRow(p, i)
+    p.title:SetText(Budget() > 0 and "Best for your budget" or "Best " .. RANK_BY[RankKey()].text:lower() .. " per slot")
+    local totalGain, totalPrice = 0, 0
+    for _, o in ipairs(ranked) do totalGain = totalGain + o.gain; totalPrice = totalPrice + o.price end
+    local rowW = p.list:GetWidth()
+    for i = 1, RANK_ROWS do
+        local r = RankRow(p.list, i)
         local o = ranked[i]
         r.offer = o
         if o then
             r:ClearAllPoints()
-            r:SetPoint("TOPLEFT", p, "TOPLEFT", 8, -28 - (i - 1) * 19)
-            r:SetPoint("RIGHT", p, "RIGHT", -8, 0)
+            r:SetPoint("TOPLEFT", 0, -(i - 1) * RANK_H)
+            r:SetPoint("RIGHT")
             r.n:SetText(i)
             r.slot:SetText(SLOT_NAME[o.slot] or o.slot)
-            r.item:SetText(Quality(o.quality) .. o.name .. "|r" .. (o.live and " |cff9d9d9d*|r" or ""))
+            r.item:SetText(Quality(o.quality) .. o.name .. "|r")
             local col = (Tier(o.slot, ranked) == "hot") and "|cff40d080" or "|cfff0a030"
             r.val:SetText(col .. GainText(o.gain) .. "|r  " .. (o.eff == 0 and "|cff40d080free|r" or W.Money(o.eff)))
+            local _, short = LastsText(o)
+            r.till:SetText(short and ("until " .. short) or "")
+            r.level:Set(o, math.max(20, rowW - 70 - 54))
             r:Show()
         else
             r:Hide()
         end
     end
-    if #ranked == 0 then
-        p.empty:SetText(state.running and "" or "No upgrades within your price limit.")
-        p.empty:Show()
-    else
-        p.empty:Hide()
-    end
-    -- bar: each slot's share of the total gain
-    local x = 0
-    local barW = p.bar:GetWidth()
-    for i = 1, 7 do
-        local seg = p.segs[i]
-        local o = ranked[i]
-        if o and totalGain > 0 then
-            local w = math.max(1, barW * o.gain / totalGain)
-            seg:ClearAllPoints()
-            seg:SetPoint("LEFT", p.bar, "LEFT", x, 0)
-            seg:SetSize(w, 8)
-            local hot = Tier(o.slot, ranked) == "hot"
-            seg:SetVertexColor(hot and 0.12 or 0.94, hot and 0.62 or 0.62, hot and 0.46 or 0.15, 1 - (i - 1) * 0.08)
-            seg:Show()
-            x = x + w
-        else
-            seg:Hide()
-        end
-    end
-    p.sum:SetText(#ranked > 0 and ("All best upgrades: |cffffffff%s|r effective · |cff40d080%s|r score")
-        :format(W.Money(totalEff), GainText(totalGain)) or "")
+    p.empty:SetText((#ranked == 0 and not state.running) and (next(state.offers) and "Nothing fits into this budget."
+        or "No upgrades within your price limit.") or "")
+    p.sum:SetText(#ranked > 0 and ("All %d: |cffffffff%s|r at the AH · |cff40d080%s|r score")
+        :format(#ranked, W.Money(totalPrice), GainText(totalGain)) or "")
     p.shop:SetEnabled(#ranked > 0)
     p.shop:SetLabel(shopIndex > 0 and ("Search next (" .. shopIndex .. "/" .. #ranked .. ")") or "Shopping list at the AH")
+    if not p.budget:HasFocus() then p.budget:SetText(Budget() > 0 and tostring(Budget() / 10000) or "") end
+    AH.PaintModel()
 
     PaintSuffixes()
 
@@ -1124,40 +1298,17 @@ function Render(light)
         r.icon:SetTexture(o.tex)
         local typeTag = byType and o.typeFlag and TYPE_NAME[o.typeFlag]
         r.cells.name:SetText((typeTag and ("|cff8cd9ff" .. typeTag .. "|r  ") or "")
-            .. Quality(o.quality) .. o.name .. "|r" .. (o.live and " |cff9d9d9d*|r" or ""))
+            .. Quality(o.quality) .. o.name .. "|r")
         PaintMarks(r, marks[o])
         r.cells.price:SetText(W.Money(o.price))
-        r.cells.sell:SetText(o.sell > 0 and W.Money(o.sell) or "|cff6b6b70-|r")
+        local _, till = LastsText(o)
+        r.cells.lasts:SetText(till or "|cff6b6b70-|r")
         r.cells.eff:SetText(o.eff == 0 and "|cff40d080free|r" or W.Money(o.eff))
         r.cells.gain:SetText("|cff40d080" .. GainText(o.gain) .. "|r")
         r.cells.value:SetText(o.eff == 0 and "|cff40d080∞|r" or ns.FormatNumber(math.floor(o.value * 10 + 0.5) / 10))
         r:Show()
     end
-    -- random-bonus items of this slot: stats unknown until the live check
     local n = #list
-    if not live.checked and not suffixFilter then
-        local seenName = {}
-        for _, c in ipairs(state.random) do
-            if c.slot == selected and not seenName[c.name] then
-                seenName[c.name] = true
-                n = n + 1
-                local r = OfferRow(sc.child, n)
-                r.offer = { itemString = "item:" .. c.id, name = c.name }
-                r:ClearAllPoints()
-                r:SetPoint("TOPLEFT", sc.child, "TOPLEFT", 0, -(n - 1) * 19)
-                r:SetPoint("RIGHT", sc.child, "RIGHT", -6, 0)
-                r.icon:SetTexture(c.tex)
-                r.cells.name:SetText("|cff9d9d9d" .. c.name .. " (random bonus)|r")
-                PaintMarks(r, nil)
-                r.cells.price:SetText(W.Money(c.price))
-                r.cells.sell:SetText("|cff6b6b70-|r")
-                r.cells.eff:SetText("|cff6b6b70-|r")
-                r.cells.gain:SetText("|cff9d9d9d?|r")
-                r.cells.value:SetText("|cff6b6b70live|r")
-                r:Show()
-            end
-        end
-    end
     for i = n + 1, #offerRows do offerRows[i]:Hide() end
     sc:SetContentHeight(n * 19)
     local none = ""
@@ -1169,6 +1320,49 @@ function Render(light)
             or "Nothing better for this slot on the Auction House."
     end
     frame.offerNone:SetText(none)
+end
+
+-------------------------------------------------------------------------------
+--  Your character in the middle
+-------------------------------------------------------------------------------
+-- slots you can see on the model; a ranged weapon would replace the main hand
+local ON_MODEL = { "HEAD", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "MAINHAND", "OFFHAND" }
+
+function AH.DressModel()
+    local m = frame and frame.model
+    if not m or not m.wants then return end
+    local wants = m.wants
+    m.wants = nil
+    for _, o in ipairs(wants) do
+        local _, link = C_Item.GetItemInfo(o.itemString)
+        pcall(m.TryOn, m, link or o.itemString)
+    end
+    m:SetFacing(m.facing)
+end
+
+function AH.PaintModel()
+    local m = frame and frame.model
+    if not m then return end
+    local new = ns.Settings().ahModelNew ~= false
+    for _, b in ipairs(frame.modelBtns) do b.primary = b.new == new; b:Paint() end
+    local wants, sig = {}, {}
+    if new and not state.running then
+        local all = Picks()
+        for _, key in ipairs(ON_MODEL) do
+            local o = all[key]
+            -- a two-hander leaves no room for the off hand
+            if o and not (key == "OFFHAND" and all.MAINHAND and all.MAINHAND.equipLoc == "INVTYPE_2HWEAPON") then
+                wants[#wants + 1] = o
+                sig[#sig + 1] = o.itemString
+            end
+        end
+    end
+    sig = table.concat(sig, ",")
+    if sig == m.sig then return end
+    m.sig, m.wants = sig, wants
+    m:SetUnit("player")
+    -- normally OnModelLoaded dresses it; this is for a model that was ready at once
+    C_Timer.After(0.2, AH.DressModel)
 end
 
 -- Built as a page inside the main window (Window.lua: tab "AH Upgrades").
@@ -1220,18 +1414,22 @@ local function Create(parent)
         return items
     end, "Items above this limit are left out. It counts for each item on its own, not for all slots together.")
     frame.priceDD:SetPoint("LEFT", frame.limitDD, "RIGHT", 4, 0)
-    local ls = W.Text(body, 11, C.dim); ls:SetPoint("LEFT", frame.priceDD, "RIGHT", 14, 0); ls:SetText("Sort")
-    local SORTS = { value = "Score per gold", gain = "Biggest score", price = "Cheapest" }
-    frame.sortDD = W.Dropdown(body, 110, function() return SORTS[ns.Settings().ahSort or "gain"] end, function()
-        local items = {}
-        for _, k in ipairs({ "value", "gain", "price" }) do
-            items[#items + 1] = { text = SORTS[k], checked = (ns.Settings().ahSort or "gain") == k,
-                func = function() ns.Settings().ahSort = k; Render() end }
-        end
-        return items
-    end, "Order of the offers below. The slots above and \"Best value\" always compare score per gold.\n"
-        .. "Marks in the list: SCORE = biggest score increase, VALUE = most score per gold.")
-    frame.sortDD:SetPoint("LEFT", ls, "RIGHT", 6, 0)
+    local ls = W.Text(body, 11, C.dim); ls:SetPoint("LEFT", frame.priceDD, "RIGHT", 14, 0); ls:SetText("Rank by")
+    frame.rankBtns = {}
+    local before = ls
+    for i, k in ipairs(RANKS) do
+        local b = W.Button(body, k.text, i == 3 and 72 or 52, 22, function()
+            ns.Settings().ahSort = k.key
+            picks = nil
+            shopIndex = 0
+            Render()
+        end)
+        b.key = k.key
+        b:SetPoint("LEFT", before, "RIGHT", i == 1 and 6 or 3, 0)
+        W.Tooltip(b, k.text, k.tip .. "\nCounts for the slots, the list in the middle and the offers below.")
+        frame.rankBtns[i] = b
+        before = b
+    end
     frame.refresh = W.Button(body, "Recalculate", 96, 22, function() AH.Start() end)
     frame.refresh:SetPoint("TOPRIGHT", -12, -10)
     frame.age = W.Text(body, 11, C.muted, "RIGHT")
@@ -1261,27 +1459,75 @@ local function Create(parent)
     p:SetPoint("TOPRIGHT", -12 - SLOT_W - 12, top)
     p:SetHeight(rowsH - 4)
     frame.rank = p
-    p.title = W.Text(p, 13)
-    p.title:SetPoint("TOPLEFT", 10, -8)
-    p.title:SetText("Best value")
-    p.empty = W.Text(p, 11, C.dim)
-    p.empty:SetPoint("TOPLEFT", 10, -32)
-    p.bar = CreateFrame("Frame", nil, p)
-    p.bar:SetPoint("BOTTOMLEFT", 10, 74)
-    p.bar:SetPoint("BOTTOMRIGHT", -10, 74)
-    p.bar:SetHeight(8)
-    local track = p.bar:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints()
-    track:SetColorTexture(1, 1, 1, 0.16)
-    p.segs = {}
-    for i = 1, 7 do
-        local t = p.bar:CreateTexture(nil, "ARTWORK")
-        t:SetTexture(W.FLAT)
-        p.segs[i] = t
+    -- left: your character, wearing the upgrades or what you have on
+    local MODEL_W = 150
+    local mf = CreateFrame("Frame", nil, p)
+    mf:SetPoint("TOPLEFT", 6, -6)
+    mf:SetPoint("BOTTOMLEFT", 6, 6)
+    mf:SetWidth(MODEL_W)
+    local ok, m = pcall(CreateFrame, "DressUpModel", nil, mf)
+    if ok and m and m.SetUnit then
+        frame.model = m
+        m:SetPoint("TOPLEFT")
+        m:SetPoint("BOTTOMRIGHT", 0, 26)
+        m:EnableMouse(true)
+        m.facing = 0.3
+        m:SetScript("OnMouseDown", function(self)
+            self.dragX = GetCursorPosition()
+            self:SetScript("OnUpdate", function(s)
+                local x = GetCursorPosition()
+                s.facing = s.facing + (x - s.dragX) * 0.012
+                s.dragX = x
+                s:SetFacing(s.facing)
+            end)
+        end)
+        m:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+        m:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil); self.sig = nil end)
+        m:HookScript("OnModelLoaded", function() AH.DressModel() end)
+        frame.modelBtns = {}
+        for i, d in ipairs({ { false, "Equipped", "What you wear now." },
+            { true, "Upgrades", "Your character with every item the slots show. Drag to turn." } }) do
+            local b = W.Button(mf, d[2], (MODEL_W - 3) / 2, 22, function()
+                ns.Settings().ahModelNew = d[1]
+                AH.PaintModel()
+            end)
+            b.new = d[1]
+            b:SetPoint("BOTTOMLEFT", (i - 1) * ((MODEL_W - 3) / 2 + 3), 0)
+            W.Tooltip(b, d[2], d[3])
+            frame.modelBtns[i] = b
+        end
+    else
+        mf:SetWidth(1)
     end
+    -- right: what to buy first
+    p.title = W.Text(p, 13)
+    p.title:SetPoint("TOPLEFT", mf, "TOPRIGHT", 8, -2)
+    p.empty = W.Text(p, 11, C.dim)
+    p.empty:SetPoint("TOPLEFT", mf, "TOPRIGHT", 8, -26)
+    p.list = CreateFrame("Frame", nil, p)
+    p.list:SetPoint("TOPLEFT", mf, "TOPRIGHT", 6, -20)
+    p.list:SetPoint("RIGHT", -8, 0)
+    p.list:SetHeight(RANK_ROWS * RANK_H)
     p.sum = W.Text(p, 11, C.dim)
-    p.sum:SetPoint("BOTTOMLEFT", 10, 56)
-    p.shop = W.Button(p, "Shopping list at the AH", 160, 22, function()
+    p.sum:SetPoint("BOTTOMLEFT", mf, "BOTTOMRIGHT", 8, 30)
+    local lb = W.Text(p, 11, C.dim)
+    lb:SetPoint("BOTTOMLEFT", mf, "BOTTOMRIGHT", 8, 5)
+    lb:SetText("Budget")
+    p.budget = W.Edit(p, 48, function(text)
+        local g = tonumber((text:gsub(",", ".")))
+        ns.Settings().ahBudget = g and g > 0 and math.floor(g * 10000 + 0.5) or 0
+        picks = nil
+        shopIndex = 0
+        Render()
+    end, true)
+    p.budget:SetPoint("LEFT", lb, "RIGHT", 5, 0)
+    function p.budget:Revert() self:SetText(Budget() > 0 and tostring(Budget() / 10000) or "") end
+    W.Tooltip(p.budget, "Budget in gold", "Finds the combination over all slots with the most score for this much gold "
+        .. "(Long-term: score x levels). Enter to apply, empty = off.\nThe max. price above still counts for each item.")
+    local lg = W.Text(p, 11, { 1, 0.82, 0 })
+    lg:SetPoint("LEFT", p.budget, "RIGHT", 3, 0)
+    lg:SetText("g")
+    p.shop = W.Button(p, "Shopping list at the AH", 140, 22, function()
         local ranked = Ranked()
         if #ranked == 0 then return end
         if not AHOpen() then ns.Print("Open the Auction House: this button then searches the upgrades one by one.") return end
@@ -1291,21 +1537,7 @@ local function Create(parent)
         AH.Search(o.name)
         Render()
     end, true)
-    -- both buttons share the panel width, so they never stick out
-    p.shop:SetPoint("BOTTOMLEFT", 10, 26)
-    p.shop:SetPoint("BOTTOMRIGHT", p, "BOTTOM", -3, 26)
-    frame.liveBtn = W.Button(p, "Check random bonus", 160, 22, function() AH.LiveCheck() end)
-    frame.liveBtn:SetPoint("BOTTOMLEFT", p, "BOTTOM", 3, 26)
-    frame.liveBtn:SetPoint("BOTTOMRIGHT", -10, 26)
-    W.Tooltip(frame.liveBtn, "Check random bonus",
-        "Items like \"... of the Bear\" only have stats with their bonus. With the Auction House open they are "
-        .. "searched one by one and each variant is scored with its real stats (marked with *).")
-    local hint = W.Text(p, 10, C.muted)
-    hint:SetPoint("BOTTOMLEFT", 10, 8)
-    hint:SetPoint("BOTTOMRIGHT", -10, 8)
-    hint:SetJustifyH("LEFT")
-    hint:SetWordWrap(false)
-    hint:SetText("Effective = AH price minus vendor value · * = random bonus, checked live")
+    p.shop:SetPoint("BOTTOMRIGHT", -8, 6)
 
     -- offers of one slot
     local offTop = top - rowsH - 4 - SLOT_H - 10
@@ -1376,8 +1608,8 @@ local function Create(parent)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(self.entry.name, 1, 1, 1)
             GameTooltip:AddLine(self.entry.label, 0.8, 0.8, 0.8)
-            GameTooltip:AddLine(live.checked and "Real variants from the Auction House, relative to the best suffix of each item."
-                or "Estimate from your profile's weights. Check random bonus at the Auction House for real values.",
+            GameTooltip:AddLine(state.suffixAt and "Real variants from the last Auction House scan, relative to the best suffix of each item."
+                or "Estimate from your profile's weights. After a scan at the Auction House the real variants are used.",
                 0.6, 0.8, 1, true)
             GameTooltip:AddLine("Click: show only this suffix in the offers (click again for all).", 0.6, 0.8, 1, true)
             GameTooltip:Show()
@@ -1485,7 +1717,7 @@ function AH.PaintScan()
     elseif not state.scanned then
         sp.title:SetText("AH Upgrades")
         sp.text:SetText("Scores every item in Naowh's Auction House prices for your profile and shows the best "
-            .. "upgrades per gold. This takes a moment and costs some FPS while it runs.")
+            .. "upgrades. This takes a moment and costs some FPS while it runs.")
         sp.go:SetLabel("Start scan")
         sp.go:Show()
         sp:Show()
@@ -1528,16 +1760,10 @@ ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 ev:RegisterEvent("PLAYER_LEVEL_UP")
 ev:RegisterEvent("AUCTION_HOUSE_SHOW")
 ev:RegisterEvent("AUCTION_HOUSE_CLOSED")
-pcall(ev.RegisterEvent, ev, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 ev:SetScript("OnEvent", function(_, event)
-    if event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
-        if live.current then LiveRead() end
-        return
-    end
     if event == "AUCTION_HOUSE_SHOW" or event == "AUCTION_HOUSE_CLOSED" then
         ahIsOpen = (event == "AUCTION_HOUSE_SHOW")
         shopIndex = 0
-        if live.running and event == "AUCTION_HOUSE_CLOSED" then LiveStop("Auction House closed") end
         -- Naowh's own scan may have brought newer prices
         AH.MarkDirty()
         if frame and frame:IsVisible() then Render(true) end
@@ -1547,5 +1773,6 @@ ev:SetScript("OnEvent", function(_, event)
         C_Timer.After(1, AH.MarkDirty)
         return
     end
+    if frame and frame.model then frame.model.sig = nil end   -- new gear: load the model again
     AH.MarkDirty()
 end)

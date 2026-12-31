@@ -777,6 +777,27 @@ function ns.Score(profileId, itemString)
     return score
 end
 
+-- Score of a parsed item with the weights of another level, a one-hander as it
+-- counts in the main hand. false = the profile ignores it.
+function ns.ScoreAt(profileId, info, level)
+    local p = ns.GetProfile(profileId)
+    if not p or not info then return false end
+    for st in pairs(p.ignore or {}) do
+        if (info.stats[st] and info.stats[st] ~= 0) or info.flags[st] then return false end
+    end
+    local score = 0
+    for st, v in pairs(info.stats) do
+        local wt = ns.EffectiveWeight(p, st, level)
+        if wt then score = score + (wt + ns.RaceBonus(st)) * v end
+    end
+    for flag in pairs(info.flags) do score = score + (p.weights[flag] or 0) end
+    if info.equipLoc == "INVTYPE_WEAPON" then
+        score = score + (ns.EffectiveWeight(p, "MainHandDps", level) or 0) * (info.stats.OneHandDps or 0)
+            + (ns.EffectiveWeight(p, "MainHandSpeed", level) or 0) * (info.stats.OneHandSpeed or 0)
+    end
+    return score
+end
+
 -- Score of a loose set of stats (an enchant) for one profile: number, or
 -- false when the profile ignores one of these stats.
 function ns.ScoreStats(profileId, stats)
