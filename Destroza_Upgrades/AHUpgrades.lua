@@ -246,6 +246,12 @@ local function Evaluate(entry)
     local res, info = Judge(state.pid, entry.itemString or ("item:" .. id), meta)
     if res == "random" then Why("randomBase") return nil end
     if res == "pending" then return "pending" end
+    if res and entry.live and res.name == C_Item.GetItemInfo(id) then
+        -- the variant's name is only in its tooltip
+        local data = C_TooltipInfo.GetHyperlink(entry.itemString)
+        local first = data and data.lines and data.lines[1] and data.lines[1].leftText
+        if first and first ~= "" then res.name = first end
+    end
     if res then AddOffer(res) Why("upgrade") else Why(info) end
     return nil
 end
@@ -499,7 +505,8 @@ function AH.Start()
             if PreFilterOK(price) then
                 n = n + 1
                 state.suffixes = state.suffixes + 1
-                state.queue[n] = { id = id, price = price, itemString = ns.AHSuffix.ItemString(id, suffix), live = true }
+                state.queue[n] = { id = id, price = price, itemString = ns.AHSuffix.ItemString(id, suffix),
+                    live = suffix ~= "-" }
             end
         end
     end
@@ -1653,26 +1660,28 @@ local function Create(parent)
 
     -- Scan panel in the middle: a big Start button, then a progress bar.
     local sp = CreateFrame("Frame", nil, body, "BackdropTemplate")
-    sp:SetSize(460, 176)
-    sp:SetPoint("CENTER", body, "CENTER", 0, 40)
+    -- only over the character: the last results stay readable
+    sp:SetWidth(162)
+    sp:SetPoint("TOPLEFT", frame.rank, "TOPLEFT")
+    sp:SetPoint("BOTTOMLEFT", frame.rank, "BOTTOMLEFT", 0, 33)
     sp:SetFrameLevel(body:GetFrameLevel() + 30)
     sp:EnableMouse(true)
     frame.scan = sp
-    sp.title = W.Text(sp, 16)
-    sp.title:SetPoint("TOP", 0, -18)
+    sp.title = W.Text(sp, 14)
+    sp.title:SetPoint("TOP", 0, -22)
     sp.title:SetJustifyH("CENTER")
     sp.text = W.Text(sp, 11, C.dim, "CENTER")
-    sp.text:SetPoint("TOPLEFT", 24, -44)
-    sp.text:SetPoint("TOPRIGHT", -24, -44)
+    sp.text:SetPoint("TOPLEFT", 10, -48)
+    sp.text:SetPoint("TOPRIGHT", -10, -48)
     sp.text:SetWordWrap(true)
-    sp.go = W.Button(sp, "Start scan", 240, 40, function() AH.Start() end, true)
-    sp.go:SetPoint("BOTTOM", 0, 24)
-    sp.go.label:SetFont(sp.go.label:GetFont(), 15, "")
+    sp.go = W.Button(sp, "Start scan", 130, 30, function() AH.Start() end, true)
+    sp.go:SetPoint("BOTTOM", 0, 20)
+    sp.go.label:SetFont(sp.go.label:GetFont(), 13, "")
     sp.track = CreateFrame("Frame", nil, sp, "BackdropTemplate")
     W.Backdrop(sp.track, C.field, C.border)
-    sp.track:SetPoint("BOTTOMLEFT", 30, 52)
-    sp.track:SetPoint("BOTTOMRIGHT", -30, 52)
-    sp.track:SetHeight(16)
+    sp.track:SetPoint("BOTTOMLEFT", 14, 100)
+    sp.track:SetPoint("BOTTOMRIGHT", -14, 100)
+    sp.track:SetHeight(12)
     sp.fill = sp.track:CreateTexture(nil, "ARTWORK")
     sp.fill:SetTexture(W.FLAT)
     sp.fill:SetPoint("TOPLEFT", 1, -1)
@@ -1680,7 +1689,9 @@ local function Create(parent)
     sp.pct = W.Text(sp, 20, nil, "CENTER")
     sp.pct:SetPoint("BOTTOM", sp.track, "TOP", 0, 10)
     sp.detail = W.Text(sp, 11, C.dim, "CENTER")
-    sp.detail:SetPoint("TOP", sp.track, "BOTTOM", 0, -10)
+    sp.detail:SetPoint("TOPLEFT", sp.track, "BOTTOMLEFT", -8, -10)
+    sp.detail:SetPoint("TOPRIGHT", sp.track, "BOTTOMRIGHT", 8, -10)
+    sp.detail:SetWordWrap(true)
 
     frame:SetScript("OnShow", function() Render() end)
     frame:SetScript("OnHide", function() W.CloseMenu() end)
@@ -1702,7 +1713,7 @@ function AH.PaintScan()
             done = total - ((#state.queue - state.qi + 1) + #state.retry)
         end
         local frac = math.max(0, math.min(1, done / total))
-        sp.title:SetText("Scanning the Auction House prices")
+        sp.title:SetText("Scanning prices")
         sp.text:SetText("")
         sp.go:Hide()
         sp.track:Show(); sp.pct:Show(); sp.detail:Show()
@@ -1711,10 +1722,10 @@ function AH.PaintScan()
         sp.fill:SetWidth(math.max(0.01, w * frac))
         sp.pct:SetText(("%d%%"):format(math.floor(frac * 100)))
         if state.round > 0 then
-            sp.detail:SetText(("Loading item data from the server  ·  %d items left  ·  round %d")
+            sp.detail:SetText(("Loading item data\n%d items left\nround %d")
                 :format(total - math.max(0, done), state.round))
         else
-            sp.detail:SetText(("%d / %d items scored"):format(math.min(math.max(0, done), total), total))
+            sp.detail:SetText(("%d / %d\nitems scored"):format(math.min(math.max(0, done), total), total))
         end
         sp:Show()
         return
@@ -1728,14 +1739,13 @@ function AH.PaintScan()
         sp:Show()
     elseif not state.scanned then
         sp.title:SetText("AH Upgrades")
-        sp.text:SetText("Scores every item in Naowh's Auction House prices for your profile and shows the best "
-            .. "upgrades. This takes a moment and costs some FPS while it runs.")
+        sp.text:SetText("Scores every item in Naowh's AH prices for your profile. Takes a moment and costs some FPS.")
         sp.go:SetLabel("Start scan")
         sp.go:Show()
         sp:Show()
     elseif state.dirty then
-        sp.title:SetText("The list is out of date")
-        sp.text:SetText("Your gear, level, profile, max. price or the prices changed since the last scan.")
+        sp.title:SetText("Out of date")
+        sp.text:SetText("Your gear, level, profile, max. price or the AH prices changed.")
         sp.go:SetLabel("Scan again")
         sp.go:Show()
         sp:Show()

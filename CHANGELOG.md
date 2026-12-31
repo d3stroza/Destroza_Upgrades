@@ -1,5 +1,10 @@
 # Patch notes – Destroza Upgrades
 
+## v2.17.2
+
+- AH Upgrades: the "Out of date" / scan panel is smaller and only covers the character, the last results stay readable.
+- Random suffix items were never found ("0 random suffix variants"): WoW Forever keeps the suffix in another place of the item link. Scan once more at the Auction House.
+
 ## v2.17.1
 
 - AH Upgrades: with "Upgrades" selected, the slots show the items to buy too, and the character puts them on again once its model has finished loading, weapons in hand. "Equipped" shows what you wear in both places.

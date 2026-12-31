@@ -47,7 +47,14 @@ function SX.Data()
     return h.items, h.time
 end
 
+-- "b12723" (bonus IDs, joined with ":"), "-" (the plain item) or a suffix ID
 function SX.ItemString(id, suffix)
+    if suffix == "-" then return "item:" .. id end
+    local bonus = suffix:match("^b(.+)$")
+    if bonus then
+        local n = 1 + select(2, bonus:gsub(":", ""))
+        return "item:" .. id .. ("::::::::::::%d:%s"):format(n, bonus)
+    end
     return ("item:%d:0:0:0:0:0:%s"):format(id, suffix)
 end
 
@@ -57,16 +64,34 @@ local function Keep(items, id, suffix, price)
     if not t[suffix] or price < t[suffix] then t[suffix] = price end
 end
 
-local function Save(items)
-    Store(true)[HouseKey()] = { time = time(), items = items }
+-- bare: { [id] = price } of the plain items; read: what the scan held (for me
+-- to look at when no variant was found)
+local function Save(items, bare, read)
+    for id, price in pairs(bare) do
+        if items[id] then items[id]["-"] = price end
+    end
+    Store(true)[HouseKey()] = { time = time(), items = items, read = read }
     if ns.AH and ns.AH.MarkDirty then ns.AH.MarkDirty() end
 end
 
--- "item:id:enchant:gem:gem:gem:gem:suffix:unique". A negative suffix takes its
+-- WoW Forever keeps the suffix as a bonus ID behind the count in field 14:
+--   item:15507::::::::23:1491::1:1:12723:...   Grunt's Bracers of the Gorilla
+-- The older place is field 8: "item:id:enchant:gem:gem:gem:gem:suffix:unique". A negative suffix takes its
 -- amounts from the unique ID, so that one stays with it.
 local function SuffixOf(link)
-    local suffix, unique = link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*):?(%-?%d*)")
-    if not suffix or suffix == "" or suffix == "0" then return nil end
+    local str = link:match("item:[%-%d:]+")
+    if not str then return nil end
+    local f = { strsplit(":", str) }
+    local suffix, unique = f[8], f[9] or ""
+    if not suffix or suffix == "" or suffix == "0" then
+        local n = tonumber(f[14]) or 0
+        if n < 1 or n > 10 then return nil end
+        local out = {}
+        for i = 15, 14 + n do
+            if f[i] and f[i] ~= "" then out[#out + 1] = f[i] end
+        end
+        return #out > 0 and "b" .. table.concat(out, ":") or nil
+    end
     if suffix:sub(1, 1) == "-" and unique ~= "" then return suffix .. ":" .. unique end
     return suffix
 end
@@ -87,7 +112,16 @@ local function ReadOne(i)
     local link = C_AuctionHouse.GetReplicateItemLink(i)
     if not link then return "pending" end
     local suffix = SuffixOf(link)
-    if suffix then Keep(job.items, id, suffix, math.floor(buyout / count)) end
+    local price = math.floor(buyout / count)
+    local read = job.read
+    read.gear = read.gear + 1
+    if suffix then
+        read.suffix = read.suffix + 1
+        Keep(job.items, id, suffix, price)
+    else
+        if not job.bare[id] or price < job.bare[id] then job.bare[id] = price end
+        if #read < 3 then read[#read + 1] = link:match("item:[%-%d:]+") end
+    end
 end
 
 reader:SetScript("OnUpdate", function(self)
@@ -107,10 +141,11 @@ reader:SetScript("OnUpdate", function(self)
         job.wait = GetTime() + 1
         return
     end
-    local items = job.items
+    local items, bare, read = job.items, job.bare, job.read
+    read.missing = #job.again
     job = nil
     self:Hide()
-    Save(items)
+    Save(items, bare, read)
 end)
 
 local lastScan = -999
@@ -118,7 +153,8 @@ local function StartReading()
     local n = C_AuctionHouse.GetNumReplicateItems()
     if not n or n == 0 then return end
     lastScan = GetTime()
-    job = { n = n, i = 0, round = 0, items = {}, again = {} }
+    job = { n = n, i = 0, round = 0, items = {}, bare = {}, again = {},
+        read = { how = "fast", total = n, gear = 0, suffix = 0 } }
     reader:Show()
 end
 
@@ -131,14 +167,28 @@ local function ReadBrowse()
     if type(rows) ~= "table" then return end
     local nf = _G.NaowhForever
     local whole = nf and type(nf.AuctionScanBrowsed) == "function" and nf.AuctionScanBrowsed() or false
-    local items = {}
+    local items, bare = {}, {}
+    local read = { how = "pages", total = #rows, gear = 0, suffix = 0 }
     for _, r in ipairs(rows) do
         local key = r.itemKey
-        if key and (key.itemSuffix or 0) ~= 0 and r.minPrice and r.minPrice > 0 then
-            Keep(items, key.itemID, tostring(key.itemSuffix), r.minPrice)
+        local price = r.minPrice
+        if key and price and price > 0 then
+            if (key.itemSuffix or 0) == 0 then
+                if whole and (not bare[key.itemID] or price < bare[key.itemID]) then bare[key.itemID] = price end
+            else
+                read.gear = read.gear + 1
+                local link = C_AuctionHouse.GetItemKeySampleLink and C_AuctionHouse.GetItemKeySampleLink(key)
+                local suffix = link and SuffixOf(link)
+                if suffix then
+                    read.suffix = read.suffix + 1
+                    Keep(items, key.itemID, suffix, price)
+                elseif #read < 3 then
+                    read[#read + 1] = key.itemID .. "/" .. key.itemSuffix .. "/" .. (link and link:match("item:[%-%d:]+") or "no link")
+                end
+            end
         end
     end
-    if whole then Save(items) return end
+    if whole then Save(items, bare, read) return end
     -- a search of yours: only newer prices for what it showed, the date stays
     local have = SX.Data()
     if not have then return end
