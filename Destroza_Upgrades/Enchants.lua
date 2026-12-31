@@ -427,6 +427,22 @@ end
 -------------------------------------------------------------------------------
 --  Naowh's detail pane: one line per profile above the price lines
 -------------------------------------------------------------------------------
+-- A new enchant on an item you wear does not count as a change of equipment
+-- for the game, and the item's link follows a moment later: compare the links
+-- themselves. True = something changed, everything worked out before is gone.
+local wornLinks
+local function WornChanged()
+    local out = {}
+    for slot = 1, 18 do out[slot] = GetInventoryItemLink("player", slot) or "" end
+    local now = table.concat(out, " ")
+    if now == wornLinks then return false end
+    local first = wornLinks == nil
+    wornLinks = now
+    if first then return false end
+    ns.WipeEquipped()
+    return true
+end
+
 local detailHooked = false
 local detailText
 
@@ -466,6 +482,7 @@ local function PaintDetail()
         detailText:Hide()
         return
     end
+    if WornChanged() and ns.RequestRefresh then ns.RequestRefresh() end
     local rows = Compare(spell)
     local lines = { "|cff9a9a9eStat Weights vs. current enchant|r" }
     if not rows then
@@ -493,6 +510,23 @@ local function PaintDetail()
     detailText:SetText(table.concat(lines, "\n"))
     detailText:Show()
 end
+
+local worn = CreateFrame("Frame")
+worn:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+worn:RegisterEvent("PLAYER_ENTERING_WORLD")
+if worn.RegisterUnitEvent then worn:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player") end
+local wornQueued
+local function CheckWorn()
+    if not WornChanged() then return end
+    if ns.RequestRefresh then ns.RequestRefresh() end
+    if detailText and detailText:IsShown() then PaintDetail() end
+end
+worn:SetScript("OnEvent", function()
+    if wornQueued then return end
+    wornQueued = true
+    C_Timer.After(0.1, CheckWorn)
+    C_Timer.After(0.7, function() wornQueued = nil; CheckWorn() end)
+end)
 
 function ns.HookEnchantDetail()
     if detailHooked then return end

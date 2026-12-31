@@ -876,6 +876,12 @@ local function EquippedScoreString(slot)
     return s or nil
 end
 
+-- Enchanting a worn item changes its link without PLAYER_EQUIPMENT_CHANGED.
+function ns.WipeEquipped()
+    wipe(equippedStrings); wipe(equippedScoreStrings)
+    ns.WipeUpgrades()
+end
+
 function ns.IsEquipped(itemString)
     if not itemString then return false end
     for _, slot in ipairs(EQUIP_SLOT_IDS) do

@@ -1,5 +1,9 @@
 # Patch notes – Destroza Upgrades
 
+## v2.17.3
+
+- The comparison under Naowh's Enchanting window and the arrows in its recipe list now follow right after you enchant an item you are wearing. They kept comparing with the old enchant.
+
 ## v2.17.2
 
 - AH Upgrades: the "Out of date" / scan panel is smaller and only covers the character, the last results stay readable.
